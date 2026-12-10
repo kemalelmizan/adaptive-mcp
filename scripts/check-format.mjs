@@ -21,6 +21,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 
+import { baseCandidates, classifyFormatFile } from "./lib/format-gate.mjs";
+
 const require = createRequire(import.meta.url);
 const PRETTIER = require.resolve("prettier/bin/prettier.cjs");
 
@@ -54,9 +56,7 @@ const hasRef = (ref) => {
 
 /** The ref to compare against: an env override, then origin/main, then main, then HEAD~1. */
 function baseRef() {
-  const candidates = [process.env.FORMAT_BASE, "origin/main", "main", "HEAD~1"].filter(Boolean);
-  const found = candidates.find(hasRef);
-  return found ?? null;
+  return baseCandidates().find(hasRef) ?? null;
 }
 
 /** Run prettier's check over stdin text; true when it is already formatted. */
@@ -100,16 +100,24 @@ const grandfathered = [];
 for (const file of changed) {
   if (!existsSync(file)) continue; // deleted between the diff and here
   const current = readFileSync(file, "utf8");
-  if (isFormatted(current, file)) continue;
+  const formattedNow = isFormatted(current, file);
 
   // Was it already unformatted at the merge base? Then the drift is not this change's.
   let before = null;
-  try {
-    before = git(["show", `${mergeBase}:${file}`]);
-  } catch {
-    before = null; // a new file: it has no excuse
+  if (!formattedNow) {
+    try {
+      before = git(["show", `${mergeBase}:${file}`]);
+    } catch {
+      before = null; // a new file: it has no excuse
+    }
   }
-  if (before !== null && !isFormatted(before, file)) {
+  const verdict = classifyFormatFile({
+    formattedNow,
+    existedAtBase: before !== null,
+    formattedAtBase: before === null ? undefined : isFormatted(before, file),
+  });
+  if (verdict === "clean") continue;
+  if (verdict === "grandfathered") {
     grandfathered.push(file);
     continue;
   }
