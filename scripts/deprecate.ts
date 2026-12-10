@@ -24,6 +24,12 @@
  * `--otp`/`NPM_OTP` — the code is reused across every `npm deprecate` call.
  */
 
+import {
+  deprecationSpecs,
+  needsOtp,
+  parsePackageList,
+  type Packument,
+} from "./lib/deprecate-plan.ts";
 import { PUBLISHABLE_PACKAGES, npmRegistry, runAsync } from "./lib/workspace.ts";
 
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -38,41 +44,6 @@ const PACKAGES_ARG = PKG_INDEX >= 0 ? process.argv[PKG_INDEX + 1] : undefined;
 
 const PUBLISHABLE = PUBLISHABLE_PACKAGES as readonly string[];
 
-interface VersionManifest {
-  dependencies?: Record<string, string>;
-  deprecated?: string;
-}
-
-interface Packument {
-  versions?: Record<string, VersionManifest>;
-}
-
-/** Parse `MAJOR.MINOR.PATCH[-pre]` into comparable parts. */
-function parseVersion(v: string): [number, number, number, string] {
-  const [core = "", pre = ""] = v.split("-", 2);
-  const [maj = 0, min = 0, pat = 0] = core.split(".").map((n) => Number(n));
-  return [maj, min, pat, pre];
-}
-
-/** Semver compare (prerelease sorts below its release). */
-function compareVersions(a: string, b: string): number {
-  const [a1, a2, a3, apre] = parseVersion(a);
-  const [b1, b2, b3, bpre] = parseVersion(b);
-  if (a1 !== b1) return a1 - b1;
-  if (a2 !== b2) return a2 - b2;
-  if (a3 !== b3) return a3 - b3;
-  if (!apre && bpre) return 1;
-  if (apre && !bpre) return -1;
-  return apre < bpre ? -1 : apre > bpre ? 1 : 0;
-}
-
-/** A published version is "broken" when it declares a `workspace:` dependency. */
-function hasWorkspaceDep(manifest: VersionManifest): boolean {
-  return Object.values(manifest.dependencies ?? {}).some((spec) =>
-    String(spec).startsWith("workspace:"),
-  );
-}
-
 async function fetchPackument(pkg: string): Promise<Packument | null> {
   const url = `${npmRegistry()}${encodeURIComponent(pkg)}`;
   try {
@@ -84,26 +55,8 @@ async function fetchPackument(pkg: string): Promise<Packument | null> {
   }
 }
 
-/**
- * The deprecate spec for one package: a single `<=X` range when the broken
- * versions are exactly the prefix at or below the highest broken one, else one
- * spec per broken version.
- */
-function deprecationSpecs(pkg: string, packument: Packument): string[] {
-  const versions = Object.keys(packument.versions ?? {});
-  const broken = versions.filter((v) => hasWorkspaceDep(packument.versions![v]!));
-  if (broken.length === 0) return [];
-
-  const highestBroken = broken.reduce((a, b) => (compareVersions(a, b) >= 0 ? a : b));
-  const atOrBelow = versions.filter((v) => compareVersions(v, highestBroken) <= 0);
-  const isCleanPrefix = atOrBelow.length === broken.length;
-
-  if (isCleanPrefix) return [`${pkg}@<=${highestBroken}`];
-  return broken.sort(compareVersions).map((v) => `${pkg}@${v}`);
-}
-
 async function main(): Promise<void> {
-  if (!DRY_RUN && !OTP) {
+  if (needsOtp(DRY_RUN, OTP)) {
     console.error(
       "[deprecate] an OTP is required to deprecate (2FA). Pass --otp <CODE> or set NPM_OTP.\n" +
         "[deprecate] run with --dry-run to preview the plan without authenticating.",
@@ -111,18 +64,12 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const packages = PACKAGES_ARG
-    ? PACKAGES_ARG.split(",")
-        .map((s) => s.trim())
-        .map((s) => (s.startsWith("@adaptivemcp/") ? s : `@adaptivemcp/${s}`))
-        .filter(Boolean)
-    : [...PUBLISHABLE];
-
-  const invalid = packages.filter((p) => !PUBLISHABLE.includes(p));
-  if (invalid.length > 0) {
-    console.error(`[deprecate] unknown package(s): ${invalid.join(", ")}`);
+  const parsed = PACKAGES_ARG ? parsePackageList(PACKAGES_ARG, PUBLISHABLE) : {};
+  if (parsed.invalid) {
+    console.error(`[deprecate] unknown package(s): ${parsed.invalid.join(", ")}`);
     process.exit(1);
   }
+  const packages = parsed.packages ?? [...PUBLISHABLE];
 
   console.log(`[deprecate] registry: ${npmRegistry()}`);
   console.log(`[deprecate] mode: ${DRY_RUN ? "dry-run (list only)" : "deprecate"}`);
