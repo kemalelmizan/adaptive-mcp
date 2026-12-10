@@ -39,6 +39,7 @@ import {
   findUnpublished,
   waitForPublished,
 } from "./lib/workspace.ts";
+import { RegistryGapError, assertPublished } from "./lib/release-gate.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -93,26 +94,28 @@ async function main(): Promise<void> {
   // published, because the publish-failure was worked around rather than
   // resumed. Check before any git operation, so a gap costs nothing to fix.
   const scope = SCOPED_PACKAGES ?? [...PUBLISHABLE_PACKAGES];
-  if (SKIP_VERIFY) {
-    console.log("[version-release] --skip-verify: tagging without checking the registry");
-  } else {
-    // A dry run reports the gaps as they are now; a real run gives the registry
-    // a moment to catch up with the publish it was just asked to serve.
-    const missing = DRY_RUN ? await findUnpublished(scope) : await waitForPublished(scope);
-    if (missing.length > 0) {
-      console.error(
-        `[version-release] refusing to tag: ${missing.length} version(s) are not on the registry:`,
-      );
-      for (const m of missing) console.error(`[version-release]   ${m.pkg}@${m.version}`);
-      console.error(
-        "[version-release] publish them first (the registry is eventually consistent, so " +
-          "re-check before concluding a publish failed), then re-run:",
-      );
-      console.error("[version-release]   node scripts/release.ts --continue --otp <CODE>");
-      console.error("[version-release] (registry unreachable? pass --skip-verify to tag anyway)");
-      process.exit(1);
-    }
-    console.log(`[version-release] verified ${scope.length} package version(s) on the registry`);
+  try {
+    await assertPublished({
+      scope,
+      dryRun: DRY_RUN,
+      skip: SKIP_VERIFY,
+      find: findUnpublished,
+      wait: waitForPublished,
+      log: (line) => console.log(line),
+    });
+  } catch (error) {
+    if (!(error instanceof RegistryGapError)) throw error;
+    console.error(
+      `[version-release] refusing to tag: ${error.missing.length} version(s) are not on the registry:`,
+    );
+    for (const m of error.missing) console.error(`[version-release]   ${m.pkg}@${m.version}`);
+    console.error(
+      "[version-release] publish them first (the registry is eventually consistent, so " +
+        "re-check before concluding a publish failed), then re-run:",
+    );
+    console.error("[version-release]   node scripts/release.ts --continue --otp <CODE>");
+    console.error("[version-release] (registry unreachable? pass --skip-verify to tag anyway)");
+    process.exit(1);
   }
 
   const version = releaseVersion();

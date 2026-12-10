@@ -113,7 +113,10 @@ safer path if you want to confirm the publish succeeded before creating history.
 
 `version-release.ts` refuses to tag while any package in scope is missing from the
 registry (#55), so the split flow cannot record a release npm cannot serve.
-`--skip-verify` tags anyway, for when the registry itself cannot be read.
+`--skip-verify` tags anyway, for when the registry itself cannot be read. Both branches are
+pinned by `scripts/lib/release-gate.test.ts` — the decision lives in
+`scripts/lib/release-gate.ts` with the registry checker injected, so removing the refusal
+fails a test instead of publishing a tag nobody can install.
 
 > Either flow is fine. Flow A is what we used for v0.2.1.
 
