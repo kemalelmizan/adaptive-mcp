@@ -121,3 +121,44 @@ export function parsePackagesArg(
 export function isAlreadyPublishedError(raw: string): boolean {
   return /EPUBLISHCONFLICT|previously published|cannot publish over/i.test(raw);
 }
+
+/** One file in `.changeset/`, as the guard sees it. */
+export interface ChangesetFile {
+  name: string;
+  text: string;
+}
+
+/**
+ * Publishable packages named in pending changeset files.
+ *
+ * Changesets are markdown with YAML frontmatter, one `"pkg": bump` line per package:
+ *
+ *     ---
+ *     "@adaptivemcp/memory": minor
+ *     ---
+ *
+ * This is the "is there anything to release?" guard (and the log label) — not the publish
+ * set, which is every publishable package whose version is not yet on the registry. The
+ * rules were inline in `release.ts`, so they were only exercised by the real `.changeset/`
+ * directory: a malformed block silently skipped, a README counted as a changeset, or a
+ * private package leaking into the label.
+ *
+ * A file without a frontmatter block, or with an unrecognised bump, contributes nothing; an
+ * unquoted name is not a changeset entry (Changesets always quotes).
+ */
+export function changedPackagesFrom(
+  files: readonly ChangesetFile[],
+  publishable: readonly string[],
+): string[] {
+  const names = new Set<string>();
+  for (const file of files) {
+    if (!file.name.endsWith(".md") || file.name === "README.md") continue;
+    const frontmatter = file.text.match(/^---\n([\s\S]*?)\n---/);
+    if (!frontmatter) continue;
+    for (const line of (frontmatter[1] ?? "").split("\n")) {
+      const entry = line.match(/^\s*"([^"]+)":\s*(patch|minor|major)\s*$/);
+      if (entry?.[1]) names.add(entry[1]);
+    }
+  }
+  return [...names].filter((name) => publishable.includes(name));
+}

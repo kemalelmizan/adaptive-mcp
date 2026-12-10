@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  changedPackagesFrom,
   checkReleaseTree,
   isAlreadyPublishedError,
   nothingToPublish,
@@ -108,5 +109,103 @@ describe("release.ts's decisions", () => {
     ).toBe(true);
     expect(isAlreadyPublishedError("cannot publish over 0.7.0")).toBe(true);
     expect(isAlreadyPublishedError("npm error code E401 Unauthorized")).toBe(false);
+  });
+});
+
+describe("the pending-changeset guard", () => {
+  const changeset = (frontmatter: string) => `---\n${frontmatter}\n---\n\nBody text.\n`;
+
+  it("reads publishable names from the frontmatter", () => {
+    expect(
+      changedPackagesFrom(
+        [
+          { name: "brave-pandas.md", text: changeset('"@adaptivemcp/spec": minor') },
+          { name: "calm-otters.md", text: changeset('"@adaptivemcp/memory": patch') },
+        ],
+        PUBLISHABLE,
+      ),
+    ).toEqual(["@adaptivemcp/spec", "@adaptivemcp/memory"]);
+  });
+
+  it("skips README.md and non-markdown files", () => {
+    expect(
+      changedPackagesFrom(
+        [
+          { name: "README.md", text: changeset('"@adaptivemcp/spec": minor') },
+          { name: "config.json", text: changeset('"@adaptivemcp/memory": major') },
+        ],
+        PUBLISHABLE,
+      ),
+    ).toEqual([]);
+  });
+
+  it("filters names that are not publishable", () => {
+    expect(
+      changedPackagesFrom(
+        [
+          // A private example package can appear in a changeset; it must not reach the label.
+          { name: "a.md", text: changeset('"@adaptivemcp/examples": patch') },
+          { name: "b.md", text: changeset('"@adaptivemcp/spec": patch') },
+        ],
+        PUBLISHABLE,
+      ),
+    ).toEqual(["@adaptivemcp/spec"]);
+  });
+
+  it("accepts exactly patch, minor and major", () => {
+    expect(
+      changedPackagesFrom(
+        [{ name: "a.md", text: changeset('"@adaptivemcp/spec": minor') }],
+        PUBLISHABLE,
+      ),
+    ).toEqual(["@adaptivemcp/spec"]);
+    for (const bump of ["version", "major!", "PATCH", ""]) {
+      expect(
+        changedPackagesFrom(
+          [{ name: "a.md", text: changeset(`"@adaptivemcp/spec": ${bump}`) }],
+          PUBLISHABLE,
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it("ignores malformed or missing frontmatter", () => {
+    expect(
+      changedPackagesFrom(
+        [
+          { name: "no-frontmatter.md", text: '"@adaptivemcp/spec": minor\n' },
+          { name: "unterminated.md", text: '---\n"@adaptivemcp/spec": minor\n' },
+          { name: "unquoted.md", text: changeset("@adaptivemcp/spec: minor") },
+        ],
+        PUBLISHABLE,
+      ),
+    ).toEqual([]);
+  });
+
+  it("deduplicates across files, keeping first-seen order", () => {
+    expect(
+      changedPackagesFrom(
+        [
+          { name: "b.md", text: changeset('"@adaptivemcp/memory": patch') },
+          { name: "a.md", text: changeset('"@adaptivemcp/spec": minor') },
+          { name: "c.md", text: changeset('"@adaptivemcp/memory": major') },
+        ],
+        PUBLISHABLE,
+      ),
+    ).toEqual(["@adaptivemcp/memory", "@adaptivemcp/spec"]);
+  });
+
+  it("reads several entries from one frontmatter block", () => {
+    expect(
+      changedPackagesFrom(
+        [
+          {
+            name: "a.md",
+            text: changeset('"@adaptivemcp/spec": minor\n"@adaptivemcp/memory": patch'),
+          },
+        ],
+        PUBLISHABLE,
+      ),
+    ).toEqual(["@adaptivemcp/spec", "@adaptivemcp/memory"]);
   });
 });

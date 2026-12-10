@@ -65,6 +65,7 @@ import {
   waitForPublished,
 } from "./lib/workspace.ts";
 import {
+  changedPackagesFrom,
   checkReleaseTree,
   isAlreadyPublishedError,
   nothingToPublish,
@@ -103,18 +104,11 @@ function packageDir(pkg: string): string {
  */
 function changedPackages(): string[] {
   if (!existsSync(CHANGESET_DIR)) return [];
-  const names = new Set<string>();
-  for (const file of readdirSync(CHANGESET_DIR)) {
-    if (!file.endsWith(".md") || file === "README.md") continue;
-    const text = readFileSync(join(CHANGESET_DIR, file), "utf8");
-    const fm = text.match(/^---\n([\s\S]*?)\n---/);
-    if (!fm) continue;
-    for (const line of (fm[1] ?? "").split("\n")) {
-      const m = line.match(/^\s*"([^"]+)":\s*(patch|minor|major)\s*$/);
-      if (m?.[1]) names.add(m[1]);
-    }
-  }
-  return [...names].filter((p) => PUBLISHABLE.includes(p));
+  const files = readdirSync(CHANGESET_DIR).map((name) => ({
+    name,
+    text: readFileSync(join(CHANGESET_DIR, name), "utf8"),
+  }));
+  return changedPackagesFrom(files, PUBLISHABLE);
 }
 
 /**
