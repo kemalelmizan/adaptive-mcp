@@ -15,6 +15,11 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+  replaceRegion as replaceRegionIn,
+  publishedTable,
+  responsibilitiesTable,
+} from "./lib/docs-tables.ts";
+import {
   PUBLISHABLE_PACKAGES,
   REPO_ROOT,
   readPackageJson,
@@ -37,46 +42,15 @@ function loadPublishable(): Pkg[] {
   });
 }
 
-function badge(name: string): string {
-  return `[![npm](https://img.shields.io/npm/v/${name})](https://www.npmjs.com/package/${name})`;
-}
-
-function publishedTable(pkgs: Pkg[]): string {
-  const rows = pkgs.map((p) => {
-    const name = p.name;
-    const desc = p.description ?? "";
-    return `| \`${name}\` | ${badge(name)} | ${desc} |`;
-  });
-  return [
-    "| Package | Version | Description |",
-    "| --- | --- | --- |",
-    ...rows,
-  ].join("\n");
-}
-
-function responsibilitiesTable(pkgs: Pkg[]): string {
-  const rows = pkgs.map((p) => `| \`${p.name}\` | ${p.description ?? ""} |`);
-  return [
-    "| Package | Responsibility |",
-    "| --- | --- |",
-    ...rows,
-  ].join("\n");
-}
-
 /** Replace the text between `<!-- marker:start -->` and `<!-- marker:end -->`. */
 function replaceRegion(file: string, marker: string, content: string): void {
   const path = resolve(file);
   const text = readFileSync(path, "utf8");
-  const startTag = `<!-- ${marker}:start -->`;
-  const endTag = `<!-- ${marker}:end -->`;
-  const i = text.indexOf(startTag);
-  const j = text.indexOf(endTag);
-  if (i === -1 || j === -1 || j < i) {
-    throw new Error(`markers "${marker}" not found in ${path}`);
+  try {
+    writeFileSync(path, replaceRegionIn(text, marker, content));
+  } catch (error) {
+    throw new Error(`${error instanceof Error ? error.message : String(error)} in ${path}`);
   }
-  const before = text.slice(0, i + startTag.length);
-  const after = text.slice(j);
-  writeFileSync(path, `${before}\n${content}\n${after}`);
   console.log(`[docs] updated ${path} (${marker})`);
 }
 
@@ -96,11 +70,7 @@ function main(): void {
 
   // Site docs (separate repo, sibling of this one).
   if (existsSync(SITE_ROOT)) {
-    replaceRegion(
-      join(SITE_ROOT, "docs", "packages.md"),
-      "packages:published",
-      published,
-    );
+    replaceRegion(join(SITE_ROOT, "docs", "packages.md"), "packages:published", published);
     replaceRegion(
       join(SITE_ROOT, "docs", "packages.md"),
       "packages:responsibilities",
