@@ -67,12 +67,13 @@ import {
 import {
   changedPackagesFrom,
   checkReleaseTree,
-  isAlreadyPublishedError,
+  classifyPublishError,
   nothingToPublish,
   parsePackagesArg as validatePackagesArg,
   parseReleaseArgs,
   releasePlan,
 } from "./lib/release-plan.ts";
+import { tarballIn } from "./lib/release-plan.ts";
 import { dependencyWaves } from "./lib/release-waves.ts";
 import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -154,7 +155,7 @@ async function publishOne(pkg: string): Promise<PublishResult> {
   const packDir = mkdtempSync(join(tmpdir(), "adaptivemcp-pack-"));
   try {
     await runAsync("pnpm", ["pack", "--pack-destination", packDir], { cwd: packageDir(pkg) });
-    const tarball = readdirSync(packDir).find((file) => file.endsWith(".tgz"));
+    const tarball = tarballIn(readdirSync(packDir));
     if (!tarball) {
       return { pkg, version, status: "failed", error: "pnpm pack produced no .tgz tarball" };
     }
@@ -170,15 +171,14 @@ async function publishOne(pkg: string): Promise<PublishResult> {
     // When running in parallel (--otp), pnpm/npm reports errors on stdout/stderr;
     // when running sequentially (browser link), stdio was already printed above.
     const e = error as { stderr?: string; stdout?: string; message?: string };
-    const raw = `${e.stderr ?? ""}\n${e.stdout ?? ""}\n${e.message ?? ""}`;
-    // The registry is eventually consistent: a just-published version can read
-    // as missing (isPublished false), so we attempt a publish that npm rejects
-    // as a conflict. That is NOT a failure — the version is already on npm.
-    if (isAlreadyPublishedError(raw)) {
+    const outcome = classifyPublishError(
+      `${e.stderr ?? ""}\n${e.stdout ?? ""}\n${e.message ?? ""}`,
+    );
+    if (outcome.status === "skipped") {
+      // A conflict means the version is already on npm: skipped, not failed.
       return { pkg, version, status: "skipped" };
     }
-    const detail = raw.trim().split("\n").slice(-4).join(" | ");
-    return { pkg, version, status: "failed", error: detail };
+    return { pkg, version, status: "failed", error: outcome.error };
   } finally {
     rmSync(packDir, { recursive: true, force: true });
   }

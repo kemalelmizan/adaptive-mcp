@@ -162,3 +162,23 @@ export function changedPackagesFrom(
   }
   return [...names].filter((name) => publishable.includes(name));
 }
+
+/** The tarball `pnpm pack` produced, if any. */
+export function tarballIn(files: readonly string[]): string | undefined {
+  return files.find((file) => file.endsWith(".tgz"));
+}
+
+/**
+ * Classify a `pnpm pack` / `npm publish` failure.
+ *
+ * The registry is eventually consistent, so a version published moments ago can still read as
+ * missing: the publish is attempted and npm rejects it as a conflict. That is **skipped**, not
+ * failed — the version is already on npm. Everything else is a failure, reported with the last
+ * few lines of output (npm prints the useful detail at the end) and never the whole log.
+ */
+export function classifyPublishError(
+  raw: string,
+): { status: "skipped" } | { status: "failed"; error: string } {
+  if (isAlreadyPublishedError(raw)) return { status: "skipped" };
+  return { status: "failed", error: raw.trim().split("\n").slice(-4).join(" | ") };
+}

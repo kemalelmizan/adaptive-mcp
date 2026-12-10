@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import {
   changedPackagesFrom,
   checkReleaseTree,
+  classifyPublishError,
+  tarballIn,
   isAlreadyPublishedError,
   nothingToPublish,
   parsePackagesArg,
@@ -207,5 +209,44 @@ describe("the pending-changeset guard", () => {
         PUBLISHABLE,
       ),
     ).toEqual(["@adaptivemcp/spec", "@adaptivemcp/memory"]);
+  });
+});
+
+describe("publish outcomes", () => {
+  it("finds the packed tarball, and only a complete one", () => {
+    expect(tarballIn(["package.json", "adaptivemcp-spec-0.7.0.tgz", "README.md"])).toBe(
+      "adaptivemcp-spec-0.7.0.tgz",
+    );
+    expect(tarballIn(["package.json"])).toBeUndefined();
+    // A partial download is not a tarball `npm publish` can use.
+    expect(tarballIn(["adaptivemcp-spec-0.7.0.tgz.part"])).toBeUndefined();
+  });
+
+  it("treats a version the registry already serves as skipped, not failed", () => {
+    // Eventual consistency: a just-published version reads as missing, the publish is
+    // attempted, and npm answers with a conflict.
+    expect(
+      classifyPublishError("npm error code EPUBLISHCONFLICT\nnpm error cannot publish over 0.7.0"),
+    ).toEqual({ status: "skipped" });
+    expect(classifyPublishError("previously published")).toEqual({ status: "skipped" });
+  });
+
+  it("fails anything else, keeping the last four lines of output", () => {
+    const raw = [
+      "noise 1",
+      "noise 2",
+      "line 3",
+      "line 4",
+      "npm error code E401",
+      "npm error Unauthorized",
+    ].join("\n");
+    expect(classifyPublishError(raw)).toEqual({
+      status: "failed",
+      error: "line 3 | line 4 | npm error code E401 | npm error Unauthorized",
+    });
+  });
+
+  it("reports an empty failure without inventing detail", () => {
+    expect(classifyPublishError("")).toEqual({ status: "failed", error: "" });
   });
 });
