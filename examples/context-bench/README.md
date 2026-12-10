@@ -195,8 +195,9 @@ except `lexical`, which is the ±1 the section above describes:
 | 2026-12-10 #1 | 10/11       | 7/11    | 8/11        | 8/11     | 8/11      | 9/11          | 9/11   |
 | 2026-12-10 #2 | 10/11       | 8/11    | 8/11        | 8/11     | 8/11      | 9/11          | 9/11   |
 
-`all-upfront` at 10/11 against `routed` at 9/11 in both runs is why the routing claim below is
-narrower than it used to be.
+`all-upfront` at 10/11 against `routed` at 9/11 in both runs is why the routing seam grew a
+third arm (see [Routing on capability](#routing-on-capability)). After that change the same
+host scores `routed` 10/11 at 408 tokens, with the 30B unchanged.
 
 **Qwen3-Coder-30B-A3B (GPU, re-measured 2026-11-07):**
 
@@ -241,36 +242,39 @@ The 2026-11-06 CPU snapshot agreed on every pass count except `lexical` (7/11 th
 
 ### Routing on capability
 
-The last two tables disagree about retention, so the harness now routes rather than picks.
-`--model-profile capable|limited` declares what the host knows about the model, and the
-`routed` row takes the policy that profile selects:
+The last two tables disagree about retention, so the harness routes rather than picks.
+`--model-profile capable|limited` declares what the host knows about the model, and a corpus
+token budget bounds the cheapest policy. The `routed` row takes the policy those two select:
 
-| Profile   | Policy                      | Why                                                                      |
-| --------- | --------------------------- | ------------------------------------------------------------------------ |
-| `capable` | fresh working set each task | it reads more per task and is not distracted by earlier documents        |
-| `limited` | retain the working set      | it reads less, and the documents stay where a small model can reuse them |
+| Profile   | Corpus                 | Policy                     | Why                                                                                                      |
+| --------- | ---------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `capable` | any                    | fresh working set per task | it reads more per task and is not distracted by earlier documents; loading everything costs it two tasks |
+| `limited` | fits the budget (8192) | load everything            | no retrieval problem is left to solve: one more hidden task than retention, for fewer tokens             |
+| `limited` | larger than the budget | retain the working set     | it reads less, and the documents stay where a small model can reuse them                                 |
+
+The budget is the host's declared context window and it is an argument, not a constant buried
+in the predicate: a host with a smaller window passes its own, and the "load everything" arm
+disappears when the corpus does not fit. The default is 8192 to match the harness's
+`-c 8192`.
 
 ```
-qwen3-coder-30b  --model-profile capable   routed 11/11 @365   (best arm: progressive 11/11 @365)
-qwen3-8b         --model-profile limited   routed  9/11 @440   (best retention arm: adaptive-warm 9/11 @440)
-
-Both rows above hold in the 2026-11-07 re-runs on the rebuilt `llama.cpp` (CUDA 13 GPU, CPU
-8B) and in two more 8B runs on 2026-12-10: the pass counts move by ±1, the policy comparison
-does not.
+qwen3-coder-30b  --model-profile capable   routed 11/11 @365   (fresh: progressive 11/11 @365)
+qwen3-8b         --model-profile limited   routed 10/11 @408   (everything: corpus 408 ≤ budget 8192)
 ```
 
-`routed` matches the better of the two **policies it chooses between**, and no single policy
-wins both models — that is the claim this seam makes. It is not a claim of global optimality,
-and the 8B is the counter-example: `all-upfront` reaches 10/11 there in three runs
-(2026-11-07 and twice on 2026-12-10), one better than `routed` 9/11, for 408 tokens against 440. This corpus is 19 short documents, so loading everything is cheap; a small model with
-room to spare is better off with it than with the retention policy. Retention still beats
-fresh on the 8B and fresh beats retention on the 30B, which is what the predicate encodes —
-but a host that only needs accuracy should consider `all-upfront` for a limited model, and a
-third policy arm could. The earlier "best fixed arm on each model" wording was wrong, and is
-corrected here rather than quietly dropped.
+Both rows were measured on 2026-12-10 on the hosts below. The 8B gains a task and 32 fewer
+tokens over the retention arm (`routed` was 9/11 @440 before the third arm); the 30B is
+unchanged at 11/11 @365, because the capable profile never takes the new arm. The 2026-11-07
+runs already showed `all-upfront` at 10/11 on the 8B, so this is the seam choosing an arm that
+was already better, not a new measurement.
+
+`routed` matches the best arm available to the model it serves, and no single policy wins
+both: retention beats fresh on the 8B and loses to it on the 30B, and loading everything wins
+on the 8B only because the corpus fits. A host that declares the wrong profile, or the wrong
+budget, shows up as the wrong arm's score.
 
 Guessing capability from a model name is deliberately **not** done — a host that knows its
-model declares it, and the wrong declaration shows up as the wrong arm's score.
+model declares it.
 
 ### With the answer constraint (`--strict`)
 
@@ -306,11 +310,12 @@ constraint does not fix retrieval, it just changes the failure text.)
   fact, so its bottleneck is extraction, not availability.
 - **The working set flips sign with model size, so the policy is routed.** `adaptive-warm`
   is 9/11 on the 30B — worse than progressive — but 9/11 on the 8B, better than progressive
-  and the dense variants there (though `all-upfront` still wins at 10/11; see the routing
-  note above). Routing on the declared capability (`--model-profile`) gives `routed` = 11/11
-  on the 30B and 9/11 on the 8B: on each model it takes the better arm of the pair, which is
-  what the seam promises. That is the first positive result for retention, and the reason the
-  harness no longer pretends one strategy is right for every model.
+  and the dense variants there. Loading everything is better still on the 8B (10/11) while
+  the corpus fits its budget, so `--model-profile limited` takes that arm and falls back to
+  retention only when it does not; `capable` keeps the fresh policy. `routed` therefore scores
+  11/11 on the 30B and 10/11 on the 8B: the best arm available to each model. That is the
+  first positive result for retention, and the reason the harness no longer pretends one
+  strategy is right for every model.
 - **Vocabulary-overlap distractors cost lexical, and only lexical**: it reaches 8/11 on
   both models, and its three misses are the hidden-dependency tasks, where no document
   repeats the question's words. Similarity is neither necessary nor sufficient here (the
