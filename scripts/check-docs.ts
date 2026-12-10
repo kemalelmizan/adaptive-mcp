@@ -36,6 +36,7 @@ import {
   claimFailures,
   proseClaimFailures,
   publishClosureFailures,
+  quotedVersionFailures,
   roadmapRow,
   type CitationIgnore,
   type CitedDocument,
@@ -369,29 +370,17 @@ function checkCitations(): void {
   }
 }
 
-/**
- * The SDK range quoted in `docs/sdk-tiers.md` must be the one `mcp-binary` depends on.
- *
- * The package name was wrong here once; the version can drift the same way after a dependency
- * bump (it did: the doc said `^1.30.1` while the manifest had moved). A caret range is a claim
- * about the code, so it is read from the manifest rather than maintained by hand.
- */
 function checkDocVersions(): void {
-  const tiers = read("docs/sdk-tiers.md");
   const manifest = JSON.parse(read("packages/mcp-binary/package.json")) as {
     dependencies?: Record<string, string>;
   };
-  const actual = manifest.dependencies?.["@modelcontextprotocol/sdk"];
-  if (!actual) return; // the wrapper no longer talks to the SDK directly; nothing to compare
-  const quoted = [...tiers.matchAll(/`(\^\d+\.\d+\.\d+)`/g)].map((match) => match[1]);
-  if (quoted.length === 0) return; // a doc that stops quoting the range cannot disagree
-  for (const range of quoted) {
-    if (range !== actual) {
-      fail(
-        `docs/sdk-tiers.md quotes the SDK range ${range}, but ` +
-          `packages/mcp-binary depends on ${actual}`,
-      );
-    }
+  for (const message of quotedVersionFailures(
+    "docs/sdk-tiers.md",
+    read("docs/sdk-tiers.md"),
+    "packages/mcp-binary",
+    manifest,
+  )) {
+    fail(message);
   }
 }
 

@@ -252,3 +252,40 @@ export function proseClaimFailures(
   }
   return failures;
 }
+
+/** The manifest subset the version rule needs. */
+export interface DependencyManifest {
+  dependencies?: Record<string, string>;
+}
+
+/**
+ * The SDK range quoted in `docs/sdk-tiers.md` must be the one the wrapper depends on.
+ *
+ * The package name was wrong here once; the version drifts the same way after a dependency
+ * bump (the doc said `^1.30.1` while the manifest had moved). A caret range is a claim about
+ * the code, so it is read from the manifest rather than maintained by hand — and a document
+ * that quotes nothing, or a wrapper that no longer depends on the SDK, makes no claim to
+ * disagree with.
+ */
+export function quotedVersionFailures(
+  docLabel: string,
+  docText: string,
+  manifestLabel: string,
+  manifest: DependencyManifest,
+  dependency = "@modelcontextprotocol/sdk",
+): string[] {
+  const actual = manifest.dependencies?.[dependency];
+  if (!actual) return [];
+  const quoted = [...docText.matchAll(/`(\^\d+\.\d+\.\d+)`/g)]
+    .map((match) => match[1])
+    .filter((range): range is string => range !== undefined);
+  const failures: string[] = [];
+  for (const range of quoted) {
+    if (range !== actual) {
+      failures.push(
+        `${docLabel} quotes the SDK range ${range}, but ${manifestLabel} depends on ${actual}`,
+      );
+    }
+  }
+  return failures;
+}

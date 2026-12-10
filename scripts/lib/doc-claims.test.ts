@@ -11,8 +11,10 @@ import {
   claimFailures,
   proseClaimFailures,
   publishClosureFailures,
+  quotedVersionFailures,
   roadmapRow,
   statusLevel,
+  type DependencyManifest,
   type DocClaim,
 } from "./doc-claims.ts";
 
@@ -288,5 +290,39 @@ describe("stale prose guards", () => {
         files({ [guard.probeFile]: "export class HttpToolset {}" }),
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe("quoted SDK ranges", () => {
+  const manifest = { dependencies: { "@modelcontextprotocol/sdk": "^1.31.0" } };
+  const check = (doc: string, deps: DependencyManifest = manifest) =>
+    quotedVersionFailures("docs/sdk-tiers.md", doc, "packages/mcp-binary", deps);
+
+  it("accepts a doc that quotes the manifest's range", () => {
+    expect(check("verified against `@modelcontextprotocol/sdk` `^1.31.0`")).toEqual([]);
+  });
+
+  it("fails a doc that drifted from the manifest", () => {
+    // The real drift: the doc said `^1.30.1` while the manifest had moved on.
+    expect(check("verified against `^1.30.1`")).toEqual([
+      "docs/sdk-tiers.md quotes the SDK range ^1.30.1, but packages/mcp-binary depends on ^1.31.0",
+    ]);
+  });
+
+  it("checks every quoted range, not just the first", () => {
+    expect(check("`^1.31.0` in prose, `^1.29.0` in the table")).toEqual([
+      "docs/sdk-tiers.md quotes the SDK range ^1.29.0, but packages/mcp-binary depends on ^1.31.0",
+    ]);
+  });
+
+  it("says nothing when the wrapper no longer depends on the SDK", () => {
+    // No dependency means the document's quote is not a claim about this package.
+    expect(check("`^1.30.1`", { dependencies: { zod: "^3.23.0" } })).toEqual([]);
+  });
+
+  it("says nothing when the doc quotes no caret range", () => {
+    // `~`, bare versions and open ranges are not the claim this rule guards.
+    expect(check("`~1.30.1`, `1.30.1`, `>=1.30.0`")).toEqual([]);
+    expect(check("no versions here")).toEqual([]);
   });
 });
