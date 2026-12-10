@@ -1,0 +1,128 @@
+/**
+ * The decisions inside `scripts/check-docs.ts`, as values.
+ *
+ * The docs check is the only guard against a ROADMAP/README drifting from the code, and it
+ * ran only against the real repository — so its rules were "tested" by the docs of the day
+ * happening to be consistent. Two of them encode failures that already shipped: a status
+ * marker claiming a capability the code no longer has, and a published package depending on
+ * an unpublished one (npm then has nothing to resolve). Both are pure functions of text and
+ * manifests, so they live here and are pinned directly.
+ */
+
+/** Minimum ROADMAP status for a documented capability: ✅ "done" or 🟡 "partial". */
+export type MinStatus = "done" | "partial";
+
+/** One documented capability, and the code probe that proves it exists. */
+export interface DocClaim {
+  /** ROADMAP item id, e.g. "6a". */
+  id: string;
+  /** Human-readable capability, for the failure message. */
+  capability: string;
+  /** Repo-relative file containing the probe. */
+  file: string;
+  /** Pattern that, when matched, proves the capability is implemented. */
+  pattern: RegExp;
+  /** Minimum status the ROADMAP row must carry when the probe matches. */
+  minStatus: MinStatus;
+}
+
+/** The minimum a manifest needs for the publishable-closure rule. */
+export interface ManifestedPackage {
+  name: string;
+  dir: string;
+  dependencies?: Record<string, string>;
+}
+
+/**
+ * The ROADMAP row for an item id, if any.
+ *
+ * Tolerate whitespace padding inside the id cell: Prettier's canonical markdown table format
+ * right-pads cells (`| 6a  |`), and an exact `| 6a |` match silently broke on any `pnpm
+ * format` pass.
+ */
+export function roadmapRow(roadmap: string, id: string): string | undefined {
+  const cell = new RegExp(`^\\|\\s*${id}\\s*\\|`);
+  return roadmap.split("\n").find((line) => cell.test(line));
+}
+
+/** The status a row carries; ✅ wins over 🟡 when a row mentions both. */
+export function statusLevel(row: string): "done" | "partial" | "none" {
+  if (row.includes("✅")) return "done";
+  if (row.includes("🟡")) return "partial";
+  return "none";
+}
+
+/**
+ * Every disagreement between a claim's code probe and its ROADMAP row.
+ *
+ * Three failure modes, all of which have occurred:
+ * - implemented in code but the row has no marker (the plan understates the code);
+ * - a marker on a row whose probe no longer matches (the plan overstates the code);
+ * - a `done` claim that is only marked 🟡.
+ *
+ * A missing row is its own failure: there is nothing to compare against.
+ */
+export function claimFailures(
+  claims: readonly DocClaim[],
+  roadmap: string,
+  read: (relPath: string) => string,
+): string[] {
+  const failures: string[] = [];
+  for (const claim of claims) {
+    const implemented = claim.pattern.test(read(claim.file));
+    const row = roadmapRow(roadmap, claim.id);
+    if (!row) {
+      failures.push(`claim ${claim.id}: no ROADMAP row to compare against`);
+      continue;
+    }
+    const level = statusLevel(row);
+    if (implemented && level === "none") {
+      failures.push(
+        `claim ${claim.id} (${claim.capability}) is implemented in ${claim.file} ` +
+          `but its ROADMAP row has no status marker (✅/🟡)`,
+      );
+    }
+    if (!implemented && level !== "none") {
+      failures.push(
+        `claim ${claim.id} ROADMAP row claims "${level}" but no probe matched in ${claim.file}`,
+      );
+    }
+    if (implemented && claim.minStatus === "done" && level === "partial") {
+      failures.push(
+        `claim ${claim.id} (${claim.capability}) is declared done but the ROADMAP row is only partial`,
+      );
+    }
+  }
+  return failures;
+}
+
+/**
+ * Publishable packages that depend on an unpublished `@adaptivemcp/*` package.
+ *
+ * npm resolves `dependencies` at install time: a published package pointing at an
+ * unpublished one is uninstallable for every consumer, and no test in this repo would notice
+ * because `workspace:`/`link:` resolves locally. This shipped broken once (`routing` and
+ * `evaluation` both depended on a non-publishable `graph-analysis`).
+ */
+export function publishClosureFailures(
+  packages: readonly ManifestedPackage[],
+  publishable: readonly string[],
+): string[] {
+  const published = new Set(publishable);
+  const failures: string[] = [];
+  for (const pkg of packages) {
+    if (!published.has(pkg.name)) continue;
+    const deps = Object.keys(pkg.dependencies ?? {}).filter((dep) =>
+      dep.startsWith("@adaptivemcp/"),
+    );
+    for (const dep of deps) {
+      if (!published.has(dep)) {
+        failures.push(
+          `publishable package ${pkg.name} depends on unpublished ${dep}; ` +
+            `add it to PUBLISHABLE_PACKAGES or drop the dependency`,
+        );
+      }
+    }
+  }
+  return failures;
+}

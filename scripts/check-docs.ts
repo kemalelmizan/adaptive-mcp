@@ -32,6 +32,12 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+  claimFailures,
+  publishClosureFailures,
+  roadmapRow,
+  type DocClaim,
+} from "./lib/doc-claims.ts";
+import {
   PUBLISHABLE_PACKAGES,
   REPO_ROOT,
   listPackageDirs,
@@ -47,27 +53,11 @@ const PUBLISHABLE = PUBLISHABLE_PACKAGES as readonly string[];
  */
 const UNPUBLISHED_PACKAGES: Record<string, string> = {};
 
-/** Minimum ROADMAP status for a documented capability: ✅ "done" or 🟡 "partial". */
-type MinStatus = "done" | "partial";
-
-interface Claim {
-  /** ROADMAP item id, e.g. "6a". */
-  id: string;
-  /** Human-readable capability, for the failure message. */
-  capability: string;
-  /** Repo-relative file containing the probe. */
-  file: string;
-  /** Pattern that, when matched, proves the capability is implemented. */
-  pattern: RegExp;
-  /** Minimum status the ROADMAP row must carry when the probe matches. */
-  minStatus: MinStatus;
-}
-
 /**
  * Capabilities that have drifted before. Keep this list small and high-signal:
  * one entry per documented claim whose truth is checkable from the code.
  */
-const CLAIMS: Claim[] = [
+const CLAIMS: DocClaim[] = [
   {
     id: "6a",
     capability: "glob pattern matching in ApprovalPolicy.denyTools",
@@ -228,20 +218,6 @@ function read(relPath: string): string {
   return existsSync(file) ? readFileSync(file, "utf8") : "";
 }
 
-function roadmapRow(roadmap: string, id: string): string | undefined {
-  // Tolerate whitespace padding inside the id cell: Prettier's canonical
-  // markdown table format right-pads cells (`| 6a  |`), and the check used to
-  // require exactly `| 6a |`, so any `pnpm format` pass silently broke it.
-  const cell = new RegExp(`^\\|\\s*${id}\\s*\\|`);
-  return roadmap.split("\n").find((line) => cell.test(line));
-}
-
-function statusLevel(row: string): "done" | "partial" | "none" {
-  if (row.includes("✅")) return "done";
-  if (row.includes("🟡")) return "partial";
-  return "none";
-}
-
 function checkPackageInventory(): void {
   for (const dir of listPackageDirs()) {
     const { name } = readPackageJson(dir);
@@ -298,29 +274,7 @@ function checkRoadmapInventory(): void {
 
 function checkClaims(): void {
   const roadmap = read("docs/ROADMAP.md");
-  for (const claim of CLAIMS) {
-    const implemented = claim.pattern.test(read(claim.file));
-    const row = roadmapRow(roadmap, claim.id);
-    if (!row) {
-      fail(`claim ${claim.id}: no ROADMAP row to compare against`);
-      continue;
-    }
-    const level = statusLevel(row);
-    if (implemented && level === "none") {
-      fail(
-        `claim ${claim.id} (${claim.capability}) is implemented in ${claim.file} ` +
-          `but its ROADMAP row has no status marker (✅/🟡)`,
-      );
-    }
-    if (!implemented && level !== "none") {
-      fail(`claim ${claim.id} ROADMAP row claims "${level}" but no probe matched in ${claim.file}`);
-    }
-    if (implemented && claim.minStatus === "done" && level === "partial") {
-      fail(
-        `claim ${claim.id} (${claim.capability}) is declared done but the ROADMAP row is only partial`,
-      );
-    }
-  }
+  for (const message of claimFailures(CLAIMS, roadmap, read)) fail(message);
 }
 
 /**
@@ -489,23 +443,11 @@ function checkProseClaims(): void {
 }
 
 function checkPublishClosure(): void {
-  // npm resolves `dependencies` at install time: a published package pointing
-  // at an unpublished one is uninstallable for every user of the published
-  // package, and no test in this repo would notice (link: resolves locally).
-  const publishable = new Set(PUBLISHABLE);
-  for (const dir of listPackageDirs()) {
-    const pkg = readPackageJson(dir);
-    if (!publishable.has(pkg.name)) continue;
-    const deps = Object.keys(pkg.dependencies ?? {}).filter((d) => d.startsWith("@adaptivemcp/"));
-    for (const dep of deps) {
-      if (!publishable.has(dep)) {
-        fail(
-          `publishable package ${pkg.name} depends on unpublished ${dep}; ` +
-            `add it to PUBLISHABLE_PACKAGES or drop the dependency`,
-        );
-      }
-    }
-  }
+  const packages = listPackageDirs().map((dir) => ({
+    dir,
+    ...readPackageJson(dir),
+  }));
+  for (const message of publishClosureFailures(packages, PUBLISHABLE)) fail(message);
 }
 
 function main(): void {

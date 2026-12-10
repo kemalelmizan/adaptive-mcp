@@ -1,0 +1,134 @@
+/**
+ * `scripts/check-docs.ts`'s decisions, pinned without a repository whose docs happen to be
+ * consistent. Both rules here encode failures that shipped: a ROADMAP marker outliving the
+ * code (and a status understating it), and a published package depending on an unpublished
+ * one.
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  claimFailures,
+  publishClosureFailures,
+  roadmapRow,
+  statusLevel,
+  type DocClaim,
+} from "./doc-claims.ts";
+
+const CLAIM: DocClaim = {
+  id: "6a",
+  capability: "glob pattern matching",
+  file: "packages/approval/src/gate.ts",
+  pattern: /matchGlob\s*\(/,
+  minStatus: "done",
+};
+
+function roadmap(level: "none" | "partial" | "done", id = "6a"): string {
+  const marker = level === "done" ? "✅ done" : level === "partial" ? "🟡 partial" : "planned";
+  return ["| id | status |", "| --- | --- |", `| ${id} | ${marker} |`].join("\n");
+}
+
+describe("roadmap rows", () => {
+  it("finds a row whose id cell is padded, and does not confuse a longer id", () => {
+    // Prettier right-pads markdown cells; the check used to require exactly `| 6a |`.
+    const padded = "| id | status |\n| --- | --- |\n| 6a    | ✅ done |\n| 6a1 | ✅ done |";
+    expect(roadmapRow(padded, "6a")).toBe("| 6a    | ✅ done |");
+    expect(roadmapRow(padded, "6a1")).toBe("| 6a1 | ✅ done |");
+    expect(roadmapRow(padded, "6b")).toBeUndefined();
+  });
+
+  it("reads ✅ as done, 🟡 as partial, and nothing else as no marker", () => {
+    expect(statusLevel("| 6a | ✅ done |")).toBe("done");
+    expect(statusLevel("| 6a | 🟡 partial |")).toBe("partial");
+    expect(statusLevel("| 6a | planned |")).toBe("none");
+    // A row that mentions both is done: the stronger marker is the claim.
+    expect(statusLevel("| 6a | ✅ done (🟡 backlog item) |")).toBe("done");
+  });
+});
+
+describe("claim verdicts", () => {
+  const read = (file: string) => (file === CLAIM.file ? "class Gate { matchGlob() {} }" : "");
+
+  it("accepts an implemented claim at or above its minimum status", () => {
+    expect(claimFailures([CLAIM], roadmap("done"), read)).toEqual([]);
+    expect(claimFailures([{ ...CLAIM, minStatus: "partial" }], roadmap("partial"), read)).toEqual(
+      [],
+    );
+  });
+
+  it("fails when the code implements a capability the plan does not mark", () => {
+    expect(claimFailures([CLAIM], roadmap("none"), read)).toEqual([
+      expect.stringContaining("is implemented in packages/approval/src/gate.ts"),
+    ]);
+  });
+
+  it("fails when a marker outlives the code", () => {
+    const gone = () => "";
+    expect(claimFailures([CLAIM], roadmap("partial"), gone)).toEqual([
+      expect.stringContaining('ROADMAP row claims "partial" but no probe matched'),
+    ]);
+  });
+
+  it("fails when a claim declared done is only partial", () => {
+    expect(claimFailures([CLAIM], roadmap("partial"), read)).toEqual([
+      expect.stringContaining("is declared done but the ROADMAP row is only partial"),
+    ]);
+  });
+
+  it("fails when there is no row to compare against", () => {
+    expect(claimFailures([CLAIM], "| id | status |\n| --- | --- |", read)).toEqual([
+      "claim 6a: no ROADMAP row to compare against",
+    ]);
+  });
+});
+
+describe("publishable dependency closure", () => {
+  const publishable = ["@adaptivemcp/spec", "@adaptivemcp/memory"];
+
+  it("fails a published package that depends on an unpublished @adaptivemcp package", () => {
+    // This shipped broken once: `routing` and `evaluation` both depended on an
+    // unpublished `graph-analysis`, and `workspace:` resolution hid it locally.
+    expect(
+      publishClosureFailures(
+        [
+          {
+            name: "@adaptivemcp/routing",
+            dir: "packages/routing",
+            dependencies: { "@adaptivemcp/graph-analysis": "workspace:*" },
+          },
+        ],
+        [...publishable, "@adaptivemcp/routing"],
+      ),
+    ).toEqual([expect.stringContaining("depends on unpublished @adaptivemcp/graph-analysis")]);
+  });
+
+  it("accepts published-to-published and ignores non-adaptivemcp dependencies", () => {
+    expect(
+      publishClosureFailures(
+        [
+          {
+            name: "@adaptivemcp/routing",
+            dir: "packages/routing",
+            dependencies: { "@adaptivemcp/spec": "workspace:*", zod: "^3.23.0" },
+          },
+        ],
+        [...publishable, "@adaptivemcp/routing"],
+      ),
+    ).toEqual([]);
+  });
+
+  it("only constrains publishable packages", () => {
+    // A private example may depend on anything; nothing is installed from it.
+    expect(
+      publishClosureFailures(
+        [
+          {
+            name: "@adaptivemcp/examples",
+            dir: "examples",
+            dependencies: { "@adaptivemcp/not-published": "workspace:*" },
+          },
+        ],
+        publishable,
+      ),
+    ).toEqual([]);
+  });
+});
