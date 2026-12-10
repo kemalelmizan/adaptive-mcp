@@ -32,9 +32,12 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+  citationFailures,
   claimFailures,
   publishClosureFailures,
   roadmapRow,
+  type CitationIgnore,
+  type CitedDocument,
   type DocClaim,
 } from "./lib/doc-claims.ts";
 import {
@@ -334,7 +337,7 @@ const PROSE_GUARDS: ProseGuard[] = [
  * repository is the only case that cannot be fixed by editing the sentence into truth, and
  * listing it here keeps the guard strict everywhere else.
  */
-const CITATION_IGNORES: Record<string, Array<{ prefix: string; reason: string }>> = {
+const CITATION_IGNORES: Record<string, CitationIgnore[]> = {
   "docs/doubts.md": [
     {
       prefix: "packages/sdk/",
@@ -344,8 +347,6 @@ const CITATION_IGNORES: Record<string, Array<{ prefix: string; reason: string }>
     },
   ],
 };
-
-const CITATION = /`((?:packages|examples|docs|scripts|apps)\/[\w./-]+)`/g;
 
 /** Every markdown file under `docs/`, as `[label, relative-path]`, in a stable order. */
 function listDocs(): Array<[string, string]> {
@@ -371,32 +372,14 @@ function listDocs(): Array<[string, string]> {
  */
 function checkCitations(): void {
   const files: Array<[string, string]> = [["README.md", "README.md"], ...listDocs()];
-  for (const [label, relative] of files) {
-    const ignores = CITATION_IGNORES[label] ?? [];
-    const used = new Set<string>();
-    const text = read(relative);
-    const missing: string[] = [];
-    for (const match of text.matchAll(CITATION)) {
-      const raw = match[1];
-      if (raw === undefined) continue;
-      const ignore = ignores.find((entry) => raw.startsWith(entry.prefix));
-      if (ignore) {
-        used.add(ignore.prefix);
-        continue;
-      }
-      const path = raw.replace(/[.,;:]+$/, "").replace(/\/$/, "");
-      if (!existsSync(resolve(REPO_ROOT, path))) missing.push(raw);
-    }
-    for (const path of missing) {
-      fail(`${label} cites \`${path}\`, which does not exist`);
-    }
-    // A stale exemption is how an allowlist rots into a dumping ground: if the proposed path
-    // is gone from the document, or the file now exists, the prefix must go.
-    for (const ignore of ignores) {
-      if (!used.has(ignore.prefix)) {
-        fail(`${label} exemption for \`${ignore.prefix}*\` matches nothing; remove it`);
-      }
-    }
+  const docs: CitedDocument[] = files.map(([label, relative]) => ({
+    label,
+    text: read(relative),
+  }));
+  for (const message of citationFailures(docs, CITATION_IGNORES, (path) =>
+    existsSync(resolve(REPO_ROOT, path)),
+  )) {
+    fail(message);
   }
 }
 

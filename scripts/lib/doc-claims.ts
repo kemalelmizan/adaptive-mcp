@@ -126,3 +126,76 @@ export function publishClosureFailures(
   }
   return failures;
 }
+
+/** A citation prefix that deliberately names paths this repository does not have. */
+export interface CitationIgnore {
+  /** Repo-relative prefix, e.g. `packages/sdk/`. */
+  prefix: string;
+  /** Why the paths are exempt, for the human reading the allowlist. */
+  reason: string;
+}
+
+/** One markdown document the citation rule scans. */
+export interface CitedDocument {
+  /** How failures name the document (its repo-relative path). */
+  label: string;
+  text: string;
+}
+
+/** Backticked in-repo paths: the only citations whose existence is a claim about this repo. */
+export const CITATION_PATTERN = /`((?:packages|examples|docs|scripts|apps)\/[\w./-]+)`/g;
+
+/**
+ * Backticked in-repo paths in the prose must exist, and an exemption must still be needed.
+ *
+ * Prose citations decay silently when a file is renamed or a planned path is written as if it
+ * were real (`examples/src/scenarios/conformance.js` never existed). An exemption rots the
+ * same way in both directions: one that matches nothing is dead weight in the allowlist, and
+ * one whose paths all exist no longer exempts anything — the existence check would pass
+ * without it. Both are failures, so an allowlist can only shrink as the repo grows.
+ */
+export function citationFailures(
+  docs: readonly CitedDocument[],
+  ignoresByLabel: Readonly<Record<string, readonly CitationIgnore[]>>,
+  exists: (path: string) => boolean,
+  pattern: RegExp = CITATION_PATTERN,
+): string[] {
+  const failures: string[] = [];
+  for (const doc of docs) {
+    const ignores = ignoresByLabel[doc.label] ?? [];
+    /** Prefixes some citation matched. */
+    const matched = new Set<string>();
+    /** Prefixes that actually carried a missing path — the reason the exemption exists. */
+    const needed = new Set<string>();
+    const missing: string[] = [];
+    for (const match of doc.text.matchAll(pattern)) {
+      const raw = match[1];
+      if (raw === undefined) continue;
+      // Sentences cite `path`, `path.` and `path/`; only the path itself is checked.
+      const path = raw.replace(/[.,;:]+$/, "").replace(/\/$/, "");
+      const override = ignores.find((entry) => raw.startsWith(entry.prefix));
+      if (override) {
+        matched.add(override.prefix);
+        if (!exists(path)) needed.add(override.prefix);
+        continue;
+      }
+      if (!exists(path)) missing.push(raw);
+    }
+    for (const path of missing) {
+      failures.push(`${doc.label} cites \`${path}\`, which does not exist`);
+    }
+    for (const ignore of ignores) {
+      if (!matched.has(ignore.prefix)) {
+        failures.push(
+          `${doc.label} exemption for \`${ignore.prefix}*\` matches nothing; remove it`,
+        );
+      } else if (!needed.has(ignore.prefix)) {
+        failures.push(
+          `${doc.label} exemption for \`${ignore.prefix}*\` is no longer needed — ` +
+            `every cited path exists; remove it`,
+        );
+      }
+    }
+  }
+  return failures;
+}

@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  citationFailures,
   claimFailures,
   publishClosureFailures,
   roadmapRow,
@@ -130,5 +131,91 @@ describe("publishable dependency closure", () => {
         publishable,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("prose citations", () => {
+  const existsIn =
+    (paths: readonly string[]) =>
+    (path: string): boolean =>
+      paths.includes(path);
+
+  it("fails a cited in-repo path that does not exist", () => {
+    expect(
+      citationFailures(
+        [{ label: "docs/x.md", text: "see `docs/ROADMAP.md` and `docs/GONE.md`." }],
+        {},
+        existsIn(["docs/ROADMAP.md"]),
+      ),
+    ).toEqual(["docs/x.md cites `docs/GONE.md`, which does not exist"]);
+  });
+
+  it("checks the path behind trailing punctuation", () => {
+    // Prose writes `docs/ROADMAP.md`. and `examples/src/scenarios/` — the suffix is not
+    // part of the path.
+    expect(
+      citationFailures(
+        [{ label: "README.md", text: "`docs/ROADMAP.md`. `examples/src/`" }],
+        {},
+        existsIn(["docs/ROADMAP.md", "examples/src"]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("passes an exemption that still carries a missing path", () => {
+    // The real case: docs/doubts.md cites proposed files inside the upstream SDK.
+    expect(
+      citationFailures(
+        [{ label: "docs/doubts.md", text: "`packages/sdk/src/client.ts`" }],
+        { "docs/doubts.md": [{ prefix: "packages/sdk/", reason: "upstream SDK" }] },
+        existsIn([]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("fails an exemption that matches nothing", () => {
+    expect(
+      citationFailures(
+        [{ label: "docs/doubts.md", text: "no citations here" }],
+        { "docs/doubts.md": [{ prefix: "packages/sdk/", reason: "upstream SDK" }] },
+        existsIn([]),
+      ),
+    ).toEqual(["docs/doubts.md exemption for `packages/sdk/*` matches nothing; remove it"]);
+  });
+
+  it("fails an exemption whose paths now exist", () => {
+    // The allowlist may only shrink: once the proposed files are real, the exemption
+    // exempts nothing and is exactly the stale entry that lets the list rot.
+    expect(
+      citationFailures(
+        [{ label: "docs/doubts.md", text: "`packages/sdk/src/client.ts`" }],
+        { "docs/doubts.md": [{ prefix: "packages/sdk/", reason: "upstream SDK" }] },
+        existsIn(["packages/sdk/src/client.ts"]),
+      ),
+    ).toEqual([
+      "docs/doubts.md exemption for `packages/sdk/*` is no longer needed — every cited path exists; remove it",
+    ]);
+  });
+
+  it("ignores citations that are not in-repo paths", () => {
+    // Bare package names and URLs are claims about the world, not about this checkout.
+    expect(
+      citationFailures(
+        [{ label: "README.md", text: "`zod` and `https://example.com/x`" }],
+        {},
+        existsIn([]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("only applies a document's own exemptions", () => {
+    const text = "`packages/sdk/src/client.ts`";
+    expect(
+      citationFailures(
+        [{ label: "docs/other.md", text }],
+        { "docs/doubts.md": [{ prefix: "packages/sdk/", reason: "upstream SDK" }] },
+        existsIn([]),
+      ),
+    ).toEqual(["docs/other.md cites `packages/sdk/src/client.ts`, which does not exist"]);
   });
 });
