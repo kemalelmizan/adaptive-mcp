@@ -40,22 +40,23 @@ import {
   waitForPublished,
 } from "./lib/workspace.ts";
 import { RegistryGapError, assertPublished } from "./lib/release-gate.ts";
+import {
+  checkTree,
+  dryRunLine,
+  parseVersionReleaseArgs,
+  releaseActions,
+  releaseLines,
+  releaseVersion,
+} from "./lib/version-release-plan.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const DRY_RUN = process.argv.includes("--dry-run");
-const NO_PUSH = process.argv.includes("--no-push");
-const SKIP_VERIFY = process.argv.includes("--skip-verify");
-const PKG_INDEX = process.argv.indexOf("--packages");
-const PACKAGES_ARG = PKG_INDEX >= 0 ? process.argv[PKG_INDEX + 1] : undefined;
-const SCOPED_PACKAGES = PACKAGES_ARG
-  ? PACKAGES_ARG.split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      // `--packages spec,memory` is documented in bare form; normalise so the
-      // registry check and the tag message use the published names.
-      .map((s) => (s.startsWith("@adaptivemcp/") ? s : `@adaptivemcp/${s}`))
-  : undefined;
+const {
+  dryRun: DRY_RUN,
+  noPush: NO_PUSH,
+  skipVerify: SKIP_VERIFY,
+  scopedPackages: SCOPED_PACKAGES,
+} = parseVersionReleaseArgs(process.argv.slice(2));
 
 // `isExpectedBumpFile` / `onlyBumpIsDirty` live in scripts/lib/workspace.ts and
 // are shared with release.ts (`--continue`).
@@ -68,26 +69,17 @@ function packageVersion(pkg: string): string {
 }
 
 /** Highest semver among the (scoped) packages — the release version. */
-function releaseVersion(): string {
-  const pkgs = SCOPED_PACKAGES ?? [...PUBLISHABLE_PACKAGES];
-  const versions = pkgs.map(packageVersion);
-  return versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] ?? "0.0.0";
+function currentReleaseVersion(): string {
+  return releaseVersion(SCOPED_PACKAGES ?? [...PUBLISHABLE_PACKAGES], packageVersion);
 }
 
 async function main(): Promise<void> {
-  if (isDirty() && !onlyBumpIsDirty()) {
-    console.error(
-      "[version-release] working tree is dirty with unexpected changes. " +
-        "Only the version bump (package.json/CHANGELOG.md under packages/* and " +
-        "consumed .changeset files) is allowed. Stash or commit other changes first.",
-    );
+  const tree = checkTree({ dirty: isDirty(), onlyBumpDirty: onlyBumpIsDirty() });
+  if (tree.refusal) {
+    console.error(tree.refusal);
     process.exit(1);
   }
-  if (isDirty()) {
-    console.log(
-      "[version-release] working tree has the expected version bump; proceeding to commit it.",
-    );
-  }
+  if (tree.note) console.log(tree.note);
 
   // The tag claims a release happened. Nothing else verified that the packages
   // it names are installable: v0.6.0 was tagged while `memory@0.6.0` was never
@@ -118,46 +110,47 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const version = releaseVersion();
+  const version = currentReleaseVersion();
   const tag = `v${version}`;
   const message = `release: @adaptivemcp/* ${tag}`;
 
-  console.log(`[version-release] release version: ${version}`);
-  console.log(`[version-release] tag: ${tag}`);
-  console.log(`[version-release] message: ${message}`);
+  for (const line of releaseLines(version)) console.log(line);
 
+  // A dry run returns before the actions, but it is `releaseActions` that guarantees no git
+  // operation can run: every step below is gated on the plan, not on a second flag check.
   if (DRY_RUN) {
-    console.log(
-      `[version-release] --dry-run: would tag ${tag} from ` +
-        (SCOPED_PACKAGES ? SCOPED_PACKAGES.join(", ") : "all publishable packages") +
-        ". No git operations performed.",
-    );
+    console.log(dryRunLine(version, SCOPED_PACKAGES));
     return;
   }
+  const actions = releaseActions({ dryRun: DRY_RUN, noPush: NO_PUSH });
 
   // 1. Commit the version bump + CHANGELOGs (only if there is something to commit).
-  run("git", ["add", "-A"], { cwd: REPO_ROOT });
-  const staged = run("git", ["diff", "--cached", "--name-only"], {
-    cwd: REPO_ROOT,
-    silent: true,
-  }).trim();
-  if (staged.length === 0) {
-    console.log("[version-release] nothing staged to commit; skipping commit.");
-  } else {
-    run("git", ["commit", "-m", message], { cwd: REPO_ROOT });
+  if (actions.commit) {
+    run("git", ["add", "-A"], { cwd: REPO_ROOT });
+    const staged = run("git", ["diff", "--cached", "--name-only"], {
+      cwd: REPO_ROOT,
+      silent: true,
+    }).trim();
+    if (staged.length === 0) {
+      console.log("[version-release] nothing staged to commit; skipping commit.");
+    } else {
+      run("git", ["commit", "-m", message], { cwd: REPO_ROOT });
+    }
   }
 
   // 2. Annotated tag (skip if it already exists — e.g. a re-run with no new
   //    version bump, or a re-tag after an interrupted push).
-  const tagExists = run("git", ["tag", "-l", tag], { silent: true }).trim() === tag;
-  if (tagExists) {
-    console.log(`[version-release] tag ${tag} already exists; skipping tag creation.`);
-  } else {
-    run("git", ["tag", "-a", tag, "-m", message], { cwd: REPO_ROOT });
+  if (actions.tag) {
+    const tagExists = run("git", ["tag", "-l", tag], { silent: true }).trim() === tag;
+    if (tagExists) {
+      console.log(`[version-release] tag ${tag} already exists; skipping tag creation.`);
+    } else {
+      run("git", ["tag", "-a", tag, "-m", message], { cwd: REPO_ROOT });
+    }
   }
 
   // 3. Push commit + tags.
-  if (NO_PUSH) {
+  if (!actions.push) {
     console.log("[version-release] --no-push: commit + tag created locally; not pushed.");
     return;
   }
