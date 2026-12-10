@@ -8,7 +8,6 @@
 
 import { execFile, execFileSync, type ExecFileSyncOptions } from "node:child_process";
 import { promisify } from "node:util";
-import { setTimeout as delay } from "node:timers/promises";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +32,8 @@ export const PUBLISHABLE_PACKAGES = [
   "@adaptivemcp/mcp-binary",
   "@adaptivemcp/opencode-plugin",
 ] as const;
+
+import { pollUntilServed } from "./registry-wait.ts";
 
 export type PackageJson = {
   name: string;
@@ -180,15 +181,7 @@ export async function waitForPublished(
   pkgs: readonly string[],
   opts: { timeoutMs?: number; intervalMs?: number } = {},
 ): Promise<MissingPackage[]> {
-  const timeoutMs = opts.timeoutMs ?? 60_000;
-  const intervalMs = opts.intervalMs ?? 3_000;
-  const deadline = Date.now() + timeoutMs;
-  let missing = await findUnpublished(pkgs);
-  while (missing.length > 0 && Date.now() < deadline) {
-    await delay(intervalMs);
-    missing = await findUnpublished(missing.map((m) => m.pkg));
-  }
-  return missing;
+  return pollUntilServed(pkgs, findUnpublished, opts);
 }
 
 /** Run a pnpm workspace command from the repo root. */
