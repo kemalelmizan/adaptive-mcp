@@ -87,7 +87,9 @@ Re-run 2026-11-07 against `@adaptivemcp/*` 0.7.0 (the release that shipped conte
 telemetry): every cell is identical, so the adaptive rows below are current, not a
 pre-release snapshot. Re-run again 2026-12-10 after the repository's gates moved from a
 hosted workflow to `pnpm ci` (the scripts moved, the numbers did not: 11 tasks, 19 documents,
-the eight strategy rows identical). The three `routed` rows were added the same day, so the
+the eight strategy rows identical). Re-run once more 2026-12-11 while pinning the docs
+guard: identical cell for cell (11 tasks, 19 documents, all eleven rows). The three `routed`
+rows were added on 2026-12-10, so the
 policy itself is pinned and not only the strategies: a limited model with the default budget
 loads everything (408 tokens), one token short of the corpus it retains (440), and a capable
 model reads fresh (365). This table is **pinned by `deterministic.test.ts`** — the runner and
