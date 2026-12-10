@@ -64,20 +64,28 @@ import {
   isPublished,
   waitForPublished,
 } from "./lib/workspace.ts";
+import {
+  checkReleaseTree,
+  isAlreadyPublishedError,
+  nothingToPublish,
+  parsePackagesArg as validatePackagesArg,
+  parseReleaseArgs,
+  releasePlan,
+} from "./lib/release-plan.ts";
 import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CHANGESET_DIR = join(REPO_ROOT, ".changeset");
 
-const DRY_RUN = process.argv.includes("--dry-run");
-const SKIP_VERSION = process.argv.includes("--no-version");
-const CONTINUE = process.argv.includes("--continue");
-const TAG = process.argv.includes("--tag");
-const OTP_INDEX = process.argv.indexOf("--otp");
-const OTP = OTP_INDEX >= 0 ? process.argv[OTP_INDEX + 1] : undefined;
-const PKG_INDEX = process.argv.indexOf("--packages");
-const PACKAGES_ARG = PKG_INDEX >= 0 ? process.argv[PKG_INDEX + 1] : undefined;
+const {
+  dryRun: DRY_RUN,
+  noVersion: SKIP_VERSION,
+  continueRelease: CONTINUE,
+  tag: TAG,
+  otp: OTP,
+  packagesArg: PACKAGES_ARG,
+} = parseReleaseArgs(process.argv.slice(2));
 
 const PUBLISHABLE = PUBLISHABLE_PACKAGES as readonly string[];
 
@@ -114,20 +122,12 @@ function changedPackages(): string[] {
  * Exits with a clear error if any named package is not in PUBLISHABLE_PACKAGES.
  */
 function parsePackagesArg(raw: string): string[] {
-  const wanted = raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => (s.startsWith("@adaptivemcp/") ? s : `@adaptivemcp/${s}`));
-  const invalid = wanted.filter((p) => !PUBLISHABLE.includes(p));
-  if (invalid.length > 0) {
-    console.error(
-      `[release] --packages contains unknown package(s): ${invalid.join(", ")}.\n` +
-        `[release] valid packages: ${PUBLISHABLE_PACKAGES.join(", ")}`,
-    );
+  const { packages, error } = validatePackagesArg(raw, PUBLISHABLE);
+  if (error) {
+    console.error(error);
     process.exit(1);
   }
-  return wanted;
+  return packages ?? [];
 }
 
 /** Internal @adaptivemcp dependencies of a publishable package. */
@@ -204,7 +204,7 @@ async function publishOne(pkg: string): Promise<PublishResult> {
     // The registry is eventually consistent: a just-published version can read
     // as missing (isPublished false), so we attempt a publish that npm rejects
     // as a conflict. That is NOT a failure — the version is already on npm.
-    if (/EPUBLISHCONFLICT|previously published|cannot publish over/i.test(raw)) {
+    if (isAlreadyPublishedError(raw)) {
       return { pkg, version, status: "skipped" };
     }
     const detail = raw.trim().split("\n").slice(-4).join(" | ");
@@ -265,16 +265,16 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (isDirty() && !(CONTINUE && onlyBumpIsDirty())) {
-    console.error(
-      "[release] working tree is dirty. Commit or stash changes before releasing " +
-        "(with --continue, a tree holding only the version bump is allowed).",
-    );
+  const tree = checkReleaseTree({
+    dirty: isDirty(),
+    onlyBumpDirty: onlyBumpIsDirty(),
+    continueRelease: CONTINUE,
+  });
+  if (tree.refusal) {
+    console.error(tree.refusal);
     process.exit(1);
   }
-  if (isDirty()) {
-    console.log("[release] --continue: tree holds the version bump; resuming the release.");
-  }
+  if (tree.note) console.log(tree.note);
 
   // Fail once with the real reason. Without this, a shell that is not logged in to npm
   // reports every package as a publish failure, which reads like a network problem or a
@@ -290,7 +290,18 @@ async function main(): Promise<void> {
   const packagesArg = PACKAGES_ARG ? parsePackagesArg(PACKAGES_ARG) : undefined;
   const changed = changedPackages();
 
-  if (!SKIP_VERSION && !CONTINUE && !packagesArg && changed.length === 0) {
+  if (
+    nothingToPublish(
+      {
+        dryRun: DRY_RUN,
+        noVersion: SKIP_VERSION,
+        continueRelease: CONTINUE,
+        tag: TAG,
+        packagesArg: PACKAGES_ARG,
+      },
+      changed.length,
+    )
+  ) {
     console.log(
       "[release] no pending changesets; nothing to publish. " +
         "Author a changeset, or pass --no-version to republish all publishable packages.",
@@ -299,20 +310,20 @@ async function main(): Promise<void> {
   }
 
   const candidates = packagesArg ?? [...PUBLISHABLE_PACKAGES];
-  const mode = CONTINUE
-    ? "continue (resume a failed release)"
-    : packagesArg
-      ? "manual --packages"
-      : SKIP_VERSION
-        ? "no-version (skip changeset version)"
-        : "version (apply changesets)";
-  console.log(`[release] mode: ${mode}`);
+  const plan = releasePlan({
+    dryRun: DRY_RUN,
+    noVersion: SKIP_VERSION,
+    continueRelease: CONTINUE,
+    tag: TAG,
+    packagesArg: PACKAGES_ARG,
+  });
+  console.log(`[release] mode: ${plan.mode}`);
   if (!packagesArg) {
     console.log(`[release] changesets: ${changed.length > 0 ? changed.join(", ") : "(none)"}`);
   }
 
   // Apply pending changesets (skipped with --no-version / --continue / --packages).
-  if (!SKIP_VERSION && !CONTINUE && !packagesArg) {
+  if (plan.applyChangesets) {
     pnpm(["changeset", "version"]);
   }
 

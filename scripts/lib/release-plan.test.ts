@@ -1,0 +1,112 @@
+/**
+ * `release.ts` runs git and npm at import, so its decisions live in `release-plan.ts` to be
+ * testable. These pin what `--continue` means — resume a failed publish, on a tree holding
+ * only the version bump — and the registry quirks the docs call out.
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  checkReleaseTree,
+  isAlreadyPublishedError,
+  nothingToPublish,
+  parsePackagesArg,
+  parseReleaseArgs,
+  releasePlan,
+} from "./release-plan.ts";
+
+const PUBLISHABLE = ["@adaptivemcp/spec", "@adaptivemcp/memory"] as const;
+
+describe("release.ts's decisions", () => {
+  it("parses the flags, including values that take one", () => {
+    expect(parseReleaseArgs([])).toEqual({
+      dryRun: false,
+      noVersion: false,
+      continueRelease: false,
+      tag: false,
+      otp: undefined,
+      packagesArg: undefined,
+    });
+    expect(parseReleaseArgs(["--continue", "--tag", "--dry-run", "--no-version"])).toMatchObject({
+      continueRelease: true,
+      tag: true,
+      dryRun: true,
+      noVersion: true,
+    });
+    expect(parseReleaseArgs(["--otp", "123456"])).toMatchObject({ otp: "123456" });
+    expect(parseReleaseArgs(["--packages", "spec,memory"])).toMatchObject({
+      packagesArg: "spec,memory",
+    });
+  });
+
+  it("allows a bump-only tree under --continue, and nothing else", () => {
+    // Resuming a failed publish is the only reason a dirty tree may proceed.
+    expect(checkReleaseTree({ dirty: true, onlyBumpDirty: true, continueRelease: true })).toEqual({
+      note: "[release] --continue: tree holds the version bump; resuming the release.",
+    });
+    expect(
+      checkReleaseTree({ dirty: true, onlyBumpDirty: true, continueRelease: false }).refusal,
+    ).toContain("working tree is dirty");
+    expect(
+      checkReleaseTree({ dirty: true, onlyBumpDirty: false, continueRelease: true }).refusal,
+    ).toContain("with --continue, a tree holding only the version bump is allowed");
+    expect(
+      checkReleaseTree({ dirty: false, onlyBumpDirty: false, continueRelease: false }),
+    ).toEqual({});
+  });
+
+  it("selects the mode and whether changesets are applied", () => {
+    const flags = (extra: Partial<ReturnType<typeof parseReleaseArgs>> = {}) => ({
+      ...parseReleaseArgs([]),
+      ...extra,
+    });
+
+    expect(releasePlan(flags())).toEqual({
+      mode: "version (apply changesets)",
+      applyChangesets: true,
+    });
+    expect(releasePlan(flags({ continueRelease: true }))).toEqual({
+      mode: "continue (resume a failed release)",
+      applyChangesets: false,
+    });
+    expect(releasePlan(flags({ packagesArg: "spec" }))).toEqual({
+      mode: "manual --packages",
+      applyChangesets: false,
+    });
+    expect(releasePlan(flags({ noVersion: true }))).toEqual({
+      mode: "no-version (skip changeset version)",
+      applyChangesets: false,
+    });
+  });
+
+  it("stops only when applying changesets with none pending", () => {
+    const base = parseReleaseArgs([]);
+    expect(nothingToPublish(base, 0)).toBe(true);
+    expect(nothingToPublish(base, 2)).toBe(false);
+    // The three republish paths are exactly the ways to run without a changeset.
+    expect(nothingToPublish({ ...base, continueRelease: true }, 0)).toBe(false);
+    expect(nothingToPublish({ ...base, noVersion: true }, 0)).toBe(false);
+    expect(nothingToPublish({ ...base, packagesArg: "spec" }, 0)).toBe(false);
+  });
+
+  it("validates --packages, naming the invalid entries and the valid ones", () => {
+    expect(parsePackagesArg("spec,@adaptivemcp/memory", PUBLISHABLE)).toEqual({
+      packages: ["@adaptivemcp/spec", "@adaptivemcp/memory"],
+    });
+
+    const invalid = parsePackagesArg("spec,nope", PUBLISHABLE);
+    expect(invalid.packages).toBeUndefined();
+    expect(invalid.error).toContain("unknown package(s): @adaptivemcp/nope");
+    expect(invalid.error).toContain("@adaptivemcp/spec, @adaptivemcp/memory");
+  });
+
+  it("treats a duplicate publish as skipped, not failed", () => {
+    // docs/RELEASE.md: the registry is eventually consistent, so a just-published version can
+    // read as missing and npm then rejects the publish as a conflict — "NOT a failure".
+    expect(isAlreadyPublishedError("npm error code EPUBLISHCONFLICT")).toBe(true);
+    expect(
+      isAlreadyPublishedError("You cannot publish over the previously published versions"),
+    ).toBe(true);
+    expect(isAlreadyPublishedError("cannot publish over 0.7.0")).toBe(true);
+    expect(isAlreadyPublishedError("npm error code E401 Unauthorized")).toBe(false);
+  });
+});
