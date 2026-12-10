@@ -96,6 +96,38 @@ const RECORDED = [
     hops: 0.4,
     pollution: 0.26,
   },
+  // The routed policy, one row per branch. The labels name the arm taken: everything (the
+  // corpus fits the default budget), retain (a budget the corpus exceeds), fresh (capable).
+  {
+    strategy: "routed-everything",
+    passed: 11,
+    tokens: 408,
+    precision: 0.05,
+    recall: 1,
+    reads: 0,
+    hops: 0,
+    pollution: 0.95,
+  },
+  {
+    strategy: "routed-retain",
+    passed: 11,
+    tokens: 440,
+    precision: 0.3,
+    recall: 1,
+    reads: 1.2,
+    hops: 0.4,
+    pollution: 0.7,
+  },
+  {
+    strategy: "routed-fresh",
+    passed: 11,
+    tokens: 365,
+    precision: 0.76,
+    recall: 1,
+    reads: 1.5,
+    hops: 0.4,
+    pollution: 0.24,
+  },
 ] as const;
 
 describe("the recorded deterministic table", () => {

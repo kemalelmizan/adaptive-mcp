@@ -78,16 +78,22 @@ index-ids          11/11  124      0.76       1.00    1.5    0.4   0.24
 adaptive-cold      11/11  442      0.29       1.00    1.0    0.2   0.71
 adaptive-warm      11/11  440      0.30       1.00    1.2    0.4   0.70
 adaptive-select    11/11  360      0.74       1.00    1.6    0.4   0.26
+routed-everything  11/11  408      0.05       1.00    0.0    0.0   0.95
+routed-retain      11/11  440      0.30       1.00    1.2    0.4   0.70
+routed-fresh       11/11  365      0.76       1.00    1.5    0.4   0.24
 ```
 
 Re-run 2026-11-07 against `@adaptivemcp/*` 0.7.0 (the release that shipped context-load
 telemetry): every cell is identical, so the adaptive rows below are current, not a
 pre-release snapshot. Re-run again 2026-12-10 after the repository's gates moved from a
-hosted workflow to `pnpm ci` (the scripts moved, the numbers did not: 11 tasks, 19
-documents, all eight rows identical). This table is **pinned by
-`deterministic.test.ts`** — the runner and the test share `deterministicOutcomes()`,
-so a strategy change that is not reflected here fails `pnpm ci` instead of leaving the docs
-describing a benchmark that no longer exists.
+hosted workflow to `pnpm ci` (the scripts moved, the numbers did not: 11 tasks, 19 documents,
+the eight strategy rows identical). The three `routed` rows were added the same day, so the
+policy itself is pinned and not only the strategies: a limited model with the default budget
+loads everything (408 tokens), one token short of the corpus it retains (440), and a capable
+model reads fresh (365). This table is **pinned by `deterministic.test.ts`** — the runner and
+the test share `deterministicOutcomes()`, and the test also compares this block cell for cell,
+so a strategy or policy change that is not reflected here fails `pnpm ci` instead of leaving
+the docs describing a benchmark that no longer exists.
 
 `lexical` reaches 8 of 11: it misses exactly the three hidden tasks and nothing else. It
 used to lose a fourth — `deploy-rule` — to a `legacy` document that repeated the
