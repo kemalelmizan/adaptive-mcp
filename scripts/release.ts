@@ -72,6 +72,7 @@ import {
   parseReleaseArgs,
   releasePlan,
 } from "./lib/release-plan.ts";
+import { dependencyWaves } from "./lib/release-waves.ts";
 import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -136,34 +137,9 @@ function internalDeps(pkg: string): string[] {
   return Object.keys(json.dependencies ?? {}).filter((dep) => PUBLISHABLE.includes(dep));
 }
 
-/**
- * Topologically sort the publishable packages into dependency waves: every
- * package in wave N depends only on packages in waves < N. Publishing wave by
- * wave (parallel within a wave) keeps dependencies first, so a dependent's
- * `latest` never references a dependency version that isn't on npm yet.
- */
+/** The project's own dependencies, in the order the manifest lists them. */
 function buildWaves(): string[][] {
-  const deps = new Map<string, string[]>(
-    [...PUBLISHABLE_PACKAGES].map((p) => [p, internalDeps(p)]),
-  );
-  const remaining = new Set<string>([...PUBLISHABLE_PACKAGES]);
-  const done = new Set<string>();
-  const waves: string[][] = [];
-  while (remaining.size > 0) {
-    const wave = [...remaining].filter((p) =>
-      (deps.get(p) ?? []).every((dep) => done.has(dep) || !remaining.has(dep)),
-    );
-    if (wave.length === 0) {
-      waves.push([...remaining]); // cycle guard (should not happen)
-      break;
-    }
-    for (const p of wave) {
-      remaining.delete(p);
-      done.add(p);
-    }
-    waves.push(wave);
-  }
-  return waves;
+  return dependencyWaves(PUBLISHABLE_PACKAGES, (pkg) => internalDeps(pkg));
 }
 
 interface PublishResult {
