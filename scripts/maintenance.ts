@@ -5,10 +5,10 @@
  *   node scripts/maintenance.ts status     # package versions, dirty tree, dist state
  *   node scripts/maintenance.ts stale-dist # list packages whose dist/ is missing
  *   node scripts/maintenance.ts docs       # doc/plan consistency guard (check-docs.ts)
- *   node scripts/maintenance.ts check      # docs + deps + build + lint + test (CI gate)
+ *   node scripts/maintenance.ts check      # docs + deps + build + lint + test (gate)
  *   node scripts/maintenance.ts outdated   # pnpm outdated for the workspace
  *
- * These are read-only or CI-style checks; none of them publish or rewrite
+ * These are read-only gate checks; none of them publish or rewrite
  * source. Use `release.ts` for distribution.
  */
 

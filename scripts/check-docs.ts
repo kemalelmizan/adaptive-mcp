@@ -476,7 +476,7 @@ function checkProseClaims(): void {
   const roadmap = read("docs/ROADMAP.md");
   for (const guard of PROSE_GUARDS) {
     // A missing probe file means the capability is not in this checkout (the
-    // sibling agent repo is absent in CI), so the claim cannot be contradicted.
+    // sibling agent repo is absent on a clean checkout), so the claim cannot be contradicted.
     if (!existsSync(resolve(REPO_ROOT, guard.probeFile))) continue;
     if (!guard.probe.test(read(guard.probeFile))) continue;
     if (guard.forbidden.test(roadmap)) {

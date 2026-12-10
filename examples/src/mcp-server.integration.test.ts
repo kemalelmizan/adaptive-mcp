@@ -14,7 +14,7 @@ import { TOOLS_METADATA_RESOURCE_URI } from "@adaptivemcp/spec";
  * resource over the wire.
  *
  * Skipped when `examples/dist/server.js` is absent (plain `pnpm test` on a clean
- * checkout). CI builds `examples` and runs `pnpm test:integration`.
+ * checkout). `pnpm ci --integration` builds `examples` and runs `pnpm test:integration`.
  */
 const serverPath = fileURLToPath(new URL("../dist/server.js", import.meta.url));
 const hasBuiltServer = existsSync(serverPath);

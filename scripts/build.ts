@@ -8,7 +8,7 @@
  * Usage:
  *   node scripts/build.ts            # build all publishable packages
  *   node scripts/build.ts --check    # build, then fail if git tree is dirty
- *                                     # (used in CI to catch missing rebuilds)
+ *                                     # (used by `pnpm ci` to catch missing rebuilds)
  */
 
 import { PUBLISHABLE_PACKAGES, pnpm, isDirty, gitSha } from "./lib/workspace.ts";

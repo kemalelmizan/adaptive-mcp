@@ -46,7 +46,7 @@ and a `files: ["dist"]` allowlist.
 
 ```bash
 node scripts/build.ts                 # build publishable packages
-node scripts/build.ts --check         # CI: fail on dirty tree after build
+node scripts/build.ts --check         # gate: fail on dirty tree after build
 node scripts/maintenance.ts status    # versions + dist state
 node scripts/maintenance.ts stale-dist # list packages missing dist/
 node scripts/maintenance.ts check     # build + lint + test gate
@@ -76,8 +76,7 @@ node scripts/version-release.ts --skip-verify # tag without the registry check
 
 It does **not** build: run `pnpm build:publishable` first (a separate, slow step
 that needs no OTP) so `dist/` already exists. It never commits the version bump or
-pushes tags by default. That is left to `scripts/version-release.ts` (or a
-Changesets release CI workflow), which performs the same registry check before it
+pushes tags by default. That is left to `scripts/version-release.ts`, which performs the same registry check before it
 tags. Pass `--tag` to `release.ts` to do both in one
 flow. See `docs/ROADMAP.md` for the full step-by-step publish walkthrough.
 

@@ -57,7 +57,7 @@ pnpm --filter @adaptivemcp/examples client
 > though the published `routing` and `evaluation` both depend on it, so a
 > release of either would have shipped a package npm could not resolve.
 > `scripts/check-docs.ts` now enforces that the publishable set is
-> dependency-closed, so a repeat fails CI instead of a release.
+> dependency-closed, so a repeat fails `pnpm ci` instead of a release.
 
 ## Phase 0: Foundation (complete)
 

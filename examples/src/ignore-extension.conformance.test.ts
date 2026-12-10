@@ -13,7 +13,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
  * design bets on graceful degradation for such hosts; this asserts the base
  * MCP server/client still work normally.
  *
- * Skipped when `examples/dist/server.js` is absent (CI builds examples first).
+ * Skipped when `examples/dist/server.js` is absent (the integration job builds it first).
  */
 const serverPath = fileURLToPath(new URL("../dist/server.js", import.meta.url));
 const hasServer = existsSync(serverPath);

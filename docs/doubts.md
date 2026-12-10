@@ -21,7 +21,7 @@ also **Final**. Server Card #1649 is still **Draft**. See §7.
 - `AdaptiveRuntime` (`@adaptivemcp/runtime`) holds the adaptation loop; `examples` is a thin demo over it.
 - `Store` interface in `spec` is the persistence boundary; `MemoryStore` is the ref impl; middleware depends on the interface (backend swappable).
 - Docs: `adaptivemcp.github.io` + `docs/sep-2133-tools-metadata.md` (draft SEP for `dev.adaptivemcp/tools-metadata`).
-- CI: lint + build + test + release dry-run gate; publishes on `main`.
+- Checks: `pnpm ci` runs lint + build + test + the release dry-run gate locally; publishing is a manual step (`docs/RELEASE.md`).
 
 ---
 
@@ -149,7 +149,7 @@ backend is now swappable and the dependency graph is no longer monolithic glue.
 ## 3. Feedback / nits (resolved)
 
 Resolved: ROADMAP/reality drift (stubs promoted, `runtime` added); release fixed
-(`--dry-run` CI gate); Node version unified; SEP observation channel specified as
+(`--dry-run` gate); Node version unified; SEP observation channel specified as
 the `report_observation` tool; `AdaptiveRuntime` transport-agnostic; coupling fix
 verified in code (middleware imports `type { Store }`, `MemoryStore` only in tests);
 `capabilities.extensions` advertising now demonstrated in `examples/src/server.ts`.
@@ -171,7 +171,7 @@ verified in code (middleware imports `type { Store }`, `MemoryStore` only in tes
 
 ## 4. Action plan (condensed)
 
-1. Unblock release — ✅ dry-run CI gate; `isDirty` only blocks real publish.
+1. Unblock release — ✅ dry-run gate; `isDirty` only blocks real publish.
 2. Coupling fix — ✅ `Store` interface + `@adaptivemcp/runtime`.
 3. Resolve stubs — ✅ promoted all 4 to published `0.1.0`.
 4. YAML question — ✅ serve YAML **and** JSON via content negotiation.

@@ -6,7 +6,7 @@
  * the only way to see whether a strategy's advantage survives contact with a model.
  *
  * It is deliberately **not** part of the default run: it needs a server, it is not
- * deterministic, and CI must stay offline. Point it at any OpenAI-compatible endpoint:
+ * deterministic, and the gates must stay offline. Point it at any OpenAI-compatible endpoint:
  *
  *   pnpm --filter @adaptivemcp/context-bench bench -- --model http://127.0.0.1:8080/v1
  */

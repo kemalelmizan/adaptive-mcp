@@ -12,7 +12,7 @@
  * This gates the part that matters instead: a file must be formatted if it is new, or if
  * it was already formatted at the merge base. Files carrying pre-existing drift are
  * listed as a warning and left alone — which is the same rule the maintainers have been
- * applying by hand, now enforced by CI.
+ * applying by hand, now enforced by `pnpm ci`.
  *
  *   pnpm format:check                 # vs origin/main (falls back to main, then HEAD~1)
  *   FORMAT_BASE=<ref> pnpm format:check

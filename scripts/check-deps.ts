@@ -13,7 +13,7 @@
  * `src`, so a *missing* dependency cannot fail there either: silent drift in both
  * directions. This script is the guard for both.
  *
- * Run: `pnpm deps:check` (also part of `pnpm maintenance:check` and CI).
+ * Run: `pnpm deps:check` (also part of `pnpm maintenance:check` and `pnpm ci`).
  */
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";

@@ -84,7 +84,7 @@ Re-run 2026-11-07 against `@adaptivemcp/*` 0.7.0 (the release that shipped conte
 telemetry): every cell is identical, so the adaptive rows below are current, not a
 pre-release snapshot. This table is now **pinned by
 `deterministic.test.ts`** — the runner and the test share `deterministicOutcomes()`,
-so a strategy change that is not reflected here fails CI instead of leaving the docs
+so a strategy change that is not reflected here fails `pnpm ci` instead of leaving the docs
 describing a benchmark that no longer exists.
 
 `lexical` reaches 8 of 11: it misses exactly the three hidden tasks and nothing else. It
@@ -326,7 +326,7 @@ matcher is part of the benchmark.
   answer, so one document can answer several questions.
 - Zero-score documents are not returned by `lexical`; padding the top-k would inflate
   recall and pollution by accident.
-- The model mode is opt-in: it needs a server, is not deterministic, and CI stays
+- The model mode is opt-in: it needs a server, is not deterministic, and the gates stay
   offline.
 - `representation` (`src/representation.ts`) is rule-based on purpose: a summariser
   would make every table incomparable with the ones before it. `dense` keeps sentences

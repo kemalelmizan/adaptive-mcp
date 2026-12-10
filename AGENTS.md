@@ -253,12 +253,20 @@ with `printWidth: 120`). Run prettier on the files a change already touches, nev
 as a blanket sweep — a blanket run buries the real change in cosmetic churn across
 ~98 files.
 
-`pnpm format:check` enforces exactly that rule in CI (`scripts/check-format.mjs`): a
+`pnpm format:check` enforces exactly that rule in the local check runner (`scripts/check-format.mjs`): a
 **new** file, or a file that was already clean at the merge base, must be formatted;
-a file that was already drifting is listed as a warning and not gated. So CI now
+a file that was already drifting is listed as a warning and not gated. So the gate now
 catches formatting regressions without a mass reformat, and it will never fail you
 for drift you did not introduce. The gate compares against `origin/main` by default;
 set `FORMAT_BASE=<ref>` to compare against something else.
+
+**No hosted CI.** GitHub Actions is not used for this repository, so there is no
+workflow to read and no run to wait for: `pnpm ci` (`scripts/ci.sh`) runs the gates on
+this machine — install, lint, `format:check`, typecheck, `docs:check`, `deps:check`, build,
+test, coverage, a release dry-run, and the real-server integration tests. `pnpm ci
+--verify` skips the integration half. CI was disabled on this repository for a while
+before the workflow was deleted, which is why local checks are the only evidence a change
+has; treat a green `pnpm ci` as the bar, not an optional extra.
 
 ## Long-term research questions
 

@@ -28,7 +28,8 @@
     "docs": "node scripts/docs.ts",
     "docs:check": "node scripts/check-docs.ts",
     "deps:check": "node scripts/check-deps.ts",
-    "format:check": "node scripts/check-format.mjs"
+    "format:check": "node scripts/check-format.mjs",
+    "ci": "bash scripts/ci.sh"
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.0",
