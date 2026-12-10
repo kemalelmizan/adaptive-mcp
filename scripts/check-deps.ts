@@ -18,20 +18,8 @@
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { dependencyProblems, type DependencyProblem } from "./lib/dependency-graph.ts";
 import { REPO_ROOT, readPackageJson } from "./lib/workspace.ts";
-
-/** `from "x"`, `import("x")`, `require("x")` — enough for this codebase. */
-const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)"([^\s"]+)"/g;
-
-/**
- * Drop comments before scanning, so prose cannot look like an import. A JSDoc
- * block once contained ``…from "edge hidden by pagination."`` and was reported as
- * an undeclared package. Line comments are only stripped when `//` follows
- * whitespace, so `https://…` inside a string survives.
- */
-function stripComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/[^\n]*/g, "$1");
-}
 
 /** Walk every `.ts` file under a directory (no symlink chasing). */
 function* typescriptFiles(dir: string): Generator<string> {
@@ -52,65 +40,11 @@ function* typescriptFiles(dir: string): Generator<string> {
   }
 }
 
-/** The package a bare specifier resolves to: `@scope/name/sub` → `@scope/name`. */
-function packageOf(specifier: string): string {
-  const parts = specifier.split("/");
-  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? specifier);
-}
-
-/** True when a specifier is not a package we should resolve (paths, builtins). */
-function isIgnorable(specifier: string): boolean {
-  return (
-    specifier.startsWith(".") ||
-    specifier.startsWith("/") ||
-    specifier.startsWith("node:") ||
-    specifier.startsWith("bun:") ||
-    specifier.includes("://")
+function checkPackage(dir: string): DependencyProblem[] {
+  const sources = [...typescriptFiles(join(REPO_ROOT, dir, "src"))].map((file) =>
+    readFileSync(file, "utf8"),
   );
-}
-
-interface Problem {
-  pkg: string;
-  message: string;
-}
-
-function checkPackage(dir: string): Problem[] {
-  const pkg = readPackageJson(dir);
-  const name = pkg.name;
-  const declared = new Set([
-    ...Object.keys(pkg.dependencies ?? {}),
-    ...Object.keys(pkg.devDependencies ?? {}),
-  ]);
-  const internal = Object.keys(pkg.dependencies ?? {}).filter((d) => d.startsWith("@adaptivemcp/"));
-
-  const imported = new Set<string>();
-  for (const file of typescriptFiles(join(REPO_ROOT, dir, "src"))) {
-    const text = stripComments(readFileSync(file, "utf8"));
-    for (const match of text.matchAll(SPECIFIER)) {
-      const specifier = match[1];
-      if (specifier === undefined || isIgnorable(specifier)) continue;
-      imported.add(packageOf(specifier));
-    }
-  }
-
-  const problems: Problem[] = [];
-  for (const used of [...imported].sort()) {
-    if (!declared.has(used)) {
-      problems.push({
-        pkg: name,
-        message: `imports "${used}" but does not declare it (add it to dependencies/devDependencies, or use a relative import)`,
-      });
-    }
-  }
-  for (const dep of [...internal].sort()) {
-    if (!imported.has(dep)) {
-      problems.push({
-        pkg: name,
-        message: `declares "${dep}" but never imports it (drop it, or move it to devDependencies if only a test uses it)`,
-      });
-    }
-  }
-  return problems;
+  return dependencyProblems(readPackageJson(dir), sources);
 }
 
 /**
