@@ -82,7 +82,9 @@ adaptive-select    11/11  360      0.74       1.00    1.6    0.4   0.26
 
 Re-run 2026-11-07 against `@adaptivemcp/*` 0.7.0 (the release that shipped context-load
 telemetry): every cell is identical, so the adaptive rows below are current, not a
-pre-release snapshot. This table is now **pinned by
+pre-release snapshot. Re-run again 2026-12-10 after the repository's gates moved from a
+hosted workflow to `pnpm ci` (the scripts moved, the numbers did not: 11 tasks, 19
+documents, all eight rows identical). This table is **pinned by
 `deterministic.test.ts`** — the runner and the test share `deterministicOutcomes()`,
 so a strategy change that is not reflected here fails `pnpm ci` instead of leaving the docs
 describing a benchmark that no longer exists.
@@ -106,8 +108,8 @@ target)` order. `catalog-constraints` declares the answer first and the distract
    a follow-up question could not reach the document it named.
 
 The result is a real trade rather than a win: adaptive reads less than progressive (1.1
-vs 1.6 per task) and carries more (451 vs 367 tokens), because the working set keeps what
-earlier tasks loaded.
+vs 1.5 per task, averaged over `adaptive-cold` and `adaptive-warm`) and carries more (441
+vs 365 tokens), because the working set keeps what earlier tasks loaded.
 
 ### Preferring the current document over a retired one
 
@@ -153,7 +155,7 @@ the template, not the strategy.
 
 The 2026-11-06 tables were a snapshot. Re-running the **8B** on CPU (`llama.cpp` built without
 CUDA, `Qwen3-8B-Q4_K_M.gguf`, 16 threads, temperature 0, `--no-think`,
-`--model-profile limited`) reproduced the pass counts and the routing claim:
+`--model-profile limited`) reproduced the pass counts:
 
 ```
 strategy           pass   tokens   mean ms
@@ -169,16 +171,32 @@ routed             9/11   440      3439      (limited → retain)
 What this confirms, and what it does not:
 
 - **The pass/fail pattern is stable**: all-upfront misses one hidden task, progressive and
-  the dense variants miss one, `adaptive-warm` recovers it, and `routed` matches the best
-  fixed arm. That is the claim the deterministic table is built on.
+  the dense variants miss one, and `adaptive-warm` recovers it — which is why `routed`
+  (limited → retain) takes that arm. That is the pattern the deterministic table is built on.
+  Whether `routed` is the _best_ arm is a separate claim, and it was too strong; see the
+  correction under [Routing on capability](#routing-on-capability).
 - **`lexical` moved 7/11 → 8/11.** At temperature 0 llama.cpp is still not bit-reproducible
   across builds (batching and kernel differences), so a one-task swing is measurement noise,
   not a regression. Treat pass counts as ±1.
 - **Latency is not comparable** across machines or builds; the millisecond column only orders
   strategies within one run.
-- **The 30B was not re-run**: the prebuilt CUDA server links `libcudart.so.12` and this host
-  ships CUDA 13, so it was rebuilt CPU-only for this run, and 30B on 16 CPU threads is hours
-  rather than minutes. The GPU table below stays a 2026-11-06 snapshot and is labelled as one.
+- **The 30B was not re-run on CPU**: 30B on 16 threads is hours rather than minutes. The GPU
+  table below _was_ re-measured the same day, after rebuilding `llama.cpp` against CUDA 13
+  (the prebuilt server linked `libcudart.so.12`, which this host no longer ships).
+
+### Re-measured 2026-12-10 (two runs)
+
+Re-ran the 8B twice after the repository's gates moved from a hosted workflow to a local
+script, same host and flags. Both runs agree with the 2026-11-07 pass counts on every row
+except `lexical`, which is the ±1 the section above describes:
+
+| run           | all-upfront | lexical | progressive | compiled | index-ids | adaptive-warm | routed |
+| ------------- | ----------- | ------- | ----------- | -------- | --------- | ------------- | ------ |
+| 2026-12-10 #1 | 10/11       | 7/11    | 8/11        | 8/11     | 8/11      | 9/11          | 9/11   |
+| 2026-12-10 #2 | 10/11       | 8/11    | 8/11        | 8/11     | 8/11      | 9/11          | 9/11   |
+
+`all-upfront` at 10/11 against `routed` at 9/11 in both runs is why the routing claim below is
+narrower than it used to be.
 
 **Qwen3-Coder-30B-A3B (GPU, re-measured 2026-11-07):**
 
@@ -233,15 +251,24 @@ The last two tables disagree about retention, so the harness now routes rather t
 | `limited` | retain the working set      | it reads less, and the documents stay where a small model can reuse them |
 
 ```
-qwen3-coder-30b  --model-profile capable   routed 11/11 @365   (best fixed arm: progressive 11/11 @365)
-qwen3-8b         --model-profile limited   routed  9/11 @440   (best fixed arm: adaptive-warm 9/11 @440)
+qwen3-coder-30b  --model-profile capable   routed 11/11 @365   (best arm: progressive 11/11 @365)
+qwen3-8b         --model-profile limited   routed  9/11 @440   (best retention arm: adaptive-warm 9/11 @440)
 
 Both rows above hold in the 2026-11-07 re-runs on the rebuilt `llama.cpp` (CUDA 13 GPU, CPU
-8B), which is the point: the pass counts move by ±1, the routing claim does not.
+8B) and in two more 8B runs on 2026-12-10: the pass counts move by ±1, the policy comparison
+does not.
 ```
 
-`routed` matches the best fixed arm on each model, which is the whole claim: no single
-policy wins both, and the seam is one predicate plus the host's own knowledge of its model.
+`routed` matches the better of the two **policies it chooses between**, and no single policy
+wins both models — that is the claim this seam makes. It is not a claim of global optimality,
+and the 8B is the counter-example: `all-upfront` reaches 10/11 there in three runs
+(2026-11-07 and twice on 2026-12-10), one better than `routed` 9/11, for 408 tokens against 440. This corpus is 19 short documents, so loading everything is cheap; a small model with
+room to spare is better off with it than with the retention policy. Retention still beats
+fresh on the 8B and fresh beats retention on the 30B, which is what the predicate encodes —
+but a host that only needs accuracy should consider `all-upfront` for a limited model, and a
+third policy arm could. The earlier "best fixed arm on each model" wording was wrong, and is
+corrected here rather than quietly dropped.
+
 Guessing capability from a model name is deliberately **not** done — a host that knows its
 model declares it, and the wrong declaration shows up as the wrong arm's score.
 
@@ -271,27 +298,29 @@ constraint does not fix retrieval, it just changes the failure text.)
 
 - The deterministic table says the information is **available**: every strategy except
   lexical reaches 11/11, including the two-hop chain.
-- **The 30B gets the second hop** when the chain is supplied (progressive 11/11), while
-  volume (all-upfront 10/11) and a compressed index (`index-ids` 10/11) each miss one. The
-  pointer chain does work that neither size nor brevity does.
+- **The 30B gets the second hop** when the chain is supplied: progressive and `index-ids`
+  both reach 11/11, while volume (`all-upfront` 9/11) misses two and `compiled` (10/11) one.
+  The pointer chain does work that neither size nor brevity does.
 - **The 8B is the counter-case**: all-upfront 10/11 beats progressive 8/11. Its misses are
   copies of index entries (`"catalog-constraints, catalog-approval"`) rather than the
   fact, so its bottleneck is extraction, not availability.
 - **The working set flips sign with model size, so the policy is routed.** `adaptive-warm`
-  is 9/11 on the 30B — worse than progressive — but **9/11 on the 8B, better than every
-  other strategy there**. Routing on the declared capability (`--model-profile`) gives
-  `routed` = 11/11 on the 30B and 9/11 on the 8B: the best fixed arm for each. That is the
-  first positive result for retention, and the reason the harness no longer pretends one
-  strategy is right for every model.
-- **Vocabulary-overlap distractors cost everyone**: lexical falls to 7/11 (30B) and 6/11
-  (8B), and it loses a _direct_ question (`deploy-rule`) to a `legacy` document that
-  repeats the question's words. Similarity is neither necessary nor sufficient here.
+  is 9/11 on the 30B — worse than progressive — but 9/11 on the 8B, better than progressive
+  and the dense variants there (though `all-upfront` still wins at 10/11; see the routing
+  note above). Routing on the declared capability (`--model-profile`) gives `routed` = 11/11
+  on the 30B and 9/11 on the 8B: on each model it takes the better arm of the pair, which is
+  what the seam promises. That is the first positive result for retention, and the reason the
+  harness no longer pretends one strategy is right for every model.
+- **Vocabulary-overlap distractors cost lexical, and only lexical**: it reaches 8/11 on
+  both models, and its three misses are the hidden-dependency tasks, where no document
+  repeats the question's words. Similarity is neither necessary nor sufficient here (the
+  `deploy-rule` loss to a `legacy` document was fixed by the tie-break above).
 - **Model-aware representation buys tokens, not accuracy.** `compiled` selects exactly
-  what `progressive` selects and renders it densely (88% of the body characters): the same
-  11/11 on the 30B for 8 fewer tokens, and the same 8/11 on the 8B.
+  what `progressive` selects and renders it densely (88% of the body characters): 10/11 on
+  the 30B for 7 fewer tokens (358 vs 365), and the same 8/11 on the 8B.
 - **The index shape remains the cheap win for the capable model**: `index-ids` reaches
-  10/11 on the 30B at **126 tokens against 367** — a third of the prompt — but gives up
-  the second hop. For the 8B it is 8/11 at 126, the same as progressive.
+  11/11 on the 30B at **124 tokens against 365** — a third of the prompt — so the ID index
+  carries the second hop too. For the 8B it is 8/11 at 124, the same as progressive.
 - **The answer constraint is counter-productive** on both models (30B 11 → 9), measured
   twice with the same direction.
 - So the gain from progressive disclosure is **model-dependent**, and the corollary is

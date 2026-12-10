@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { summarise } from "./bench.js";
+import { formatTable, summarise } from "./bench.js";
 import { deterministicOutcomes } from "./deterministic.js";
 
 /**
@@ -99,6 +100,30 @@ const RECORDED = [
 
 describe("the recorded deterministic table", () => {
   const summaries = summarise(deterministicOutcomes());
+
+  it("prints exactly the table README.md documents", () => {
+    // The comment above says the code and the README must change together; this is what
+    // makes it true. Pinning the values here is not enough — a row could be updated in this
+    // file and left stale in the README, and the docs would then disagree with the runner
+    // that produced them.
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    const section = readme.split("## Deterministic run")[1] ?? "";
+    // The first fence in that section is the `pnpm` invocations; the table is the block
+    // whose first row is the header. Fences are matched at line starts so a closing fence
+    // cannot be mistaken for an opening one.
+    const block = [...section.matchAll(/^```[a-z]*\n([\s\S]*?)^```$/gm)]
+      .map((match) => match[1] as string)
+      .find((text) => text.trimStart().startsWith("strategy"));
+    expect(block, "README.md must keep a fenced deterministic table").toBeDefined();
+
+    const cells = (text: string): string[][] =>
+      text
+        .trim()
+        .split("\n")
+        .map((line) => line.trim().split(/\s+/).filter(Boolean));
+
+    expect(cells(block as string)).toEqual(cells(formatTable(summaries)));
+  });
 
   it("has one row per recorded strategy, in order", () => {
     expect(summaries.map((summary) => summary.strategy)).toEqual(
