@@ -11,7 +11,8 @@
  *                                     # (used by `pnpm ci` to catch missing rebuilds)
  */
 
-import { PUBLISHABLE_PACKAGES, pnpm, isDirty, gitSha } from "./lib/workspace.ts";
+import { buildOutputDrift } from "./lib/build-check.ts";
+import { PUBLISHABLE_PACKAGES, pnpm, dirtyFiles, gitSha } from "./lib/workspace.ts";
 
 const CHECK = process.argv.includes("--check");
 
@@ -19,15 +20,23 @@ function main(): void {
   console.log(`[build] publishable packages: ${PUBLISHABLE_PACKAGES.join(", ")}`);
   console.log(`[build] workspace @ ${gitSha()}`);
 
+  // Snapshot before building: the check is about files *the build* touched. A developer's
+  // open edit is not a missing rebuild, and treating it as one made this unusable outside a
+  // pristine checkout.
+  const before = CHECK ? dirtyFiles() : [];
   pnpm(["-r", ...PUBLISHABLE_PACKAGES.flatMap((p) => ["--filter", p]), "run", "build"]);
 
   console.log("[build] done.");
-  if (CHECK && isDirty()) {
-    console.error(
-      "[build] --check: working tree is dirty after build. " +
-        "Commit the regenerated dist/ outputs or adjust .gitignore.",
-    );
-    process.exit(1);
+  if (CHECK) {
+    const drift = buildOutputDrift(before, dirtyFiles());
+    if (drift.length > 0) {
+      console.error(
+        `[build] --check: the build changed ${drift.length} committed file(s) — commit the ` +
+          "regenerated dist/ outputs (or adjust .gitignore):",
+      );
+      for (const file of drift) console.error(`[build]   ${file}`);
+      process.exit(1);
+    }
   }
 }
 

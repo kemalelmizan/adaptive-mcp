@@ -20,7 +20,9 @@ run_verify() {
   pnpm typecheck
   pnpm docs:check
   pnpm deps:check
-  pnpm -r --filter "./packages/*" run build
+  # `--check`: the build must not leave committed dist/ outputs dirty (stale rebuild).
+  # It compares dirty files before/after, so an open edit is not mistaken for one.
+  node scripts/build.ts --check
   pnpm test
   pnpm test:coverage
   # Release dry-run gate: the publish path (build + changeset status) must be healthy.

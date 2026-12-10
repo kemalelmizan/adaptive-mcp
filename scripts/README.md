@@ -8,14 +8,14 @@ to `pnpm` / `npm` / `git` and never couple to a specific CI provider.
 
 ## Scripts
 
-| Script                       | Purpose                                                                                                                                                                                                                                                  |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/build.ts`           | Build the publishable `@adaptivemcp/*` packages. `--check` fails if the build leaves the git tree dirty.                                                                                                                                                 |
-| `scripts/release.ts`         | Version (Changesets) + publish the publishable packages to npm; refuses to tag until npm has every version. `--dry-run` previews; `--no-version` publishes as-is; `--tag` commits the bump + pushes the tag; `--otp <CODE>` supplies the 2FA code.       |
-| `scripts/deprecate.ts`       | Deprecate published versions that still carry `workspace:` dependency specs (uninstallable by consumers). Computes the set from the registry; one `--otp <CODE>` reuses across calls; `--dry-run` lists the plan.                                        |
-| `scripts/check-deps.ts`      | Prove the workspace dependency graph in both directions: no undeclared imports (tests included), no declared-but-unused `@adaptivemcp/*` dependencies. `pnpm deps:check`.                                                                                |
-| `scripts/version-release.ts` | After publish: verify every package version is on npm, then commit the version bump, create an annotated `vX.Y.Z` tag, and push `--follow-tags`. `--dry-run` previews; `--no-push` keeps it local; `--skip-verify` tags without the registry check.      |
-| `scripts/maintenance.ts`     | Repo hygiene: `status`, `stale-dist`, `check` (build+lint+test), `outdated`.                                                                                                                                                                             |
+| Script                       | Purpose                                                                                                                                                                                                                                             |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/build.ts`           | Build the publishable `@adaptivemcp/*` packages. `--check` fails if the build leaves the git tree dirty.                                                                                                                                            |
+| `scripts/release.ts`         | Version (Changesets) + publish the publishable packages to npm; refuses to tag until npm has every version. `--dry-run` previews; `--no-version` publishes as-is; `--tag` commits the bump + pushes the tag; `--otp <CODE>` supplies the 2FA code.  |
+| `scripts/deprecate.ts`       | Deprecate published versions that still carry `workspace:` dependency specs (uninstallable by consumers). Computes the set from the registry; one `--otp <CODE>` reuses across calls; `--dry-run` lists the plan.                                   |
+| `scripts/check-deps.ts`      | Prove the workspace dependency graph in both directions: no undeclared imports (tests included), no declared-but-unused `@adaptivemcp/*` dependencies. `pnpm deps:check`.                                                                           |
+| `scripts/version-release.ts` | After publish: verify every package version is on npm, then commit the version bump, create an annotated `vX.Y.Z` tag, and push `--follow-tags`. `--dry-run` previews; `--no-push` keeps it local; `--skip-verify` tags without the registry check. |
+| `scripts/maintenance.ts`     | Repo hygiene: `status`, `stale-dist`, `check` (build+lint+test), `outdated`.                                                                                                                                                                        |
 
 ## Publishable packages
 
@@ -46,7 +46,7 @@ and a `files: ["dist"]` allowlist.
 
 ```bash
 node scripts/build.ts                 # build publishable packages
-node scripts/build.ts --check         # gate: fail on dirty tree after build
+node scripts/build.ts --check         # gate: fail if the build leaves dist/ dirty
 node scripts/maintenance.ts status    # versions + dist state
 node scripts/maintenance.ts stale-dist # list packages missing dist/
 node scripts/maintenance.ts check     # build + lint + test gate

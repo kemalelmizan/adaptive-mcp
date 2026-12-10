@@ -33,7 +33,8 @@ describe("scripts/ci.sh", () => {
       "pnpm typecheck",
       "pnpm docs:check",
       "pnpm deps:check",
-      'pnpm -r --filter "./packages/*" run build',
+      // Builds the publishable packages and fails if the build left committed dist/ dirty.
+      "node scripts/build.ts --check",
       "pnpm test",
       "pnpm test:coverage",
       "node scripts/release.ts --dry-run",
