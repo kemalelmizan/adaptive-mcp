@@ -4,6 +4,8 @@
  * and not gated (#49). That distinction is what keeps the gate from forcing a mass reformat —
  * and from quietly letting a mangled new file through.
  */
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { baseCandidates, classifyFormatFile } from "./format-gate.mjs";
@@ -45,5 +47,20 @@ describe("the format gate's merge-base rule", () => {
     ]);
     // An empty override is "unset", not a ref named "".
     expect(baseCandidates({ FORMAT_BASE: "" })).toEqual(["origin/main", "main", "HEAD~1"]);
+  });
+
+  it("honours FORMAT_BASE end to end, and names the ref it compared", () => {
+    // The script's header documents `FORMAT_BASE=<ref> pnpm format:check`. Running it with
+    // the override set pins that the env var reaches the comparison, not only the helper:
+    // the summary must say HEAD, not the default origin/main.
+    const root = fileURLToPath(new URL("../..", import.meta.url));
+    const out = execFileSync(process.execPath, ["scripts/check-format.mjs"], {
+      cwd: root,
+      env: { ...process.env, FORMAT_BASE: "HEAD" },
+      encoding: "utf8",
+    });
+
+    expect(out).toContain("since HEAD");
+    expect(out).not.toContain("since origin/main");
   });
 });

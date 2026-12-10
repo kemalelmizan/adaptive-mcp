@@ -65,7 +65,7 @@ function runChecks(): void {
   pnpm(["-r", ...PUBLISHABLE_PACKAGES.flatMap((p) => ["--filter", p]), "run", "build"]);
   pnpm(["lint"]);
   pnpm(["test"]);
-  console.log("maintenance check: docs + build + lint + test passed.");
+  console.log("maintenance check: docs + deps + build + lint + test passed.");
 }
 
 function reportOutdated(): void {
