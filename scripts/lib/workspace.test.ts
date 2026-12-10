@@ -16,11 +16,16 @@ describe("release script plumbing", () => {
     expect(isExpectedBumpFile("packages/spec/package.json")).toBe(true);
     expect(isExpectedBumpFile("packages/spec/CHANGELOG.md")).toBe(true);
     expect(isExpectedBumpFile(".changeset/context-edges.md")).toBe(true);
+    // "Consumed .changeset files" is the whole directory: the changeset tool may rewrite its
+    // own config while applying versions.
+    expect(isExpectedBumpFile(".changeset/config.json")).toBe(true);
 
     // Anything else in the tree means the release would commit unrelated work.
     expect(isExpectedBumpFile("packages/spec/src/index.ts")).toBe(false);
     expect(isExpectedBumpFile("scripts/release.ts")).toBe(false);
     expect(isExpectedBumpFile("README.md")).toBe(false);
+    // Including a release-doc edit: `--continue` may resume a publish, not carry a footnote.
+    expect(isExpectedBumpFile("docs/RELEASE.md")).toBe(false);
   });
 
   it("reads a package version from the workspace, not from the registry", () => {
