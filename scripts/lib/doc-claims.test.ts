@@ -9,7 +9,10 @@ import { describe, expect, it } from "vitest";
 import {
   citationFailures,
   claimFailures,
+  packageInventoryFailures,
   proseClaimFailures,
+  readmeTableFailures,
+  roadmapInventoryFailures,
   publishClosureFailures,
   quotedVersionFailures,
   roadmapRow,
@@ -324,5 +327,109 @@ describe("quoted SDK ranges", () => {
     // `~`, bare versions and open ranges are not the claim this rule guards.
     expect(check("`~1.30.1`, `1.30.1`, `>=1.30.0`")).toEqual([]);
     expect(check("no versions here")).toEqual([]);
+  });
+});
+
+describe("package inventory", () => {
+  const publishable = ["@adaptivemcp/spec"];
+  const unpublished = { "@adaptivemcp/examples": "private examples package" };
+
+  it("accepts published and explicitly exempted packages", () => {
+    expect(
+      packageInventoryFailures(
+        [
+          { name: "@adaptivemcp/spec", dir: "packages/spec" },
+          { name: "@adaptivemcp/examples", dir: "examples" },
+        ],
+        publishable,
+        unpublished,
+      ),
+    ).toEqual([]);
+  });
+
+  it("fails a package in neither list, naming the package and its directory", () => {
+    expect(
+      packageInventoryFailures(
+        [{ name: "@adaptivemcp/new", dir: "packages/new" }],
+        publishable,
+        unpublished,
+      ),
+    ).toEqual([
+      "package @adaptivemcp/new (packages/new) is neither in PUBLISHABLE_PACKAGES nor the " +
+        "UNPUBLISHED_PACKAGES allowlist in scripts/check-docs.ts",
+    ]);
+  });
+});
+
+describe("README published table", () => {
+  const table = (names: string[], after = "") =>
+    `# Repo\n\n<!-- packages:published:start -->\n${names
+      .map((name) => `\`${name}\``)
+      .join(" ")}\n<!-- packages:published:end -->\n${after}`;
+
+  it("accepts a table that lists exactly the publishable set", () => {
+    expect(
+      readmeTableFailures(table(["@adaptivemcp/spec", "@adaptivemcp/memory"]), [
+        "@adaptivemcp/spec",
+        "@adaptivemcp/memory",
+      ]),
+    ).toEqual([]);
+  });
+
+  it("ignores package mentions outside the markers", () => {
+    // The prose after the table names packages too; only the marked block is the table.
+    const readme = table(["@adaptivemcp/spec"], "Also see `@adaptivemcp/prose-only`.");
+    expect(readmeTableFailures(readme, ["@adaptivemcp/spec"])).toEqual([]);
+  });
+
+  it("fails a stale entry the publishable set no longer contains", () => {
+    expect(readmeTableFailures(table(["@adaptivemcp/gone"]), ["@adaptivemcp/spec"])).toEqual([
+      "README.md published table is missing @adaptivemcp/spec (run `pnpm docs`)",
+      "README.md published table lists @adaptivemcp/gone, which is not in PUBLISHABLE_PACKAGES (run `pnpm docs`)",
+    ]);
+  });
+
+  it("fails when the markers are gone", () => {
+    expect(readmeTableFailures("`@adaptivemcp/spec`", ["@adaptivemcp/spec"])).toEqual([
+      "README.md is missing the packages:published markers",
+    ]);
+  });
+});
+
+describe("ROADMAP inventory", () => {
+  const roadmap = [
+    "# Roadmap",
+    "`@adaptivemcp/spec` is planned; `@adaptivemcp/memory` is done.",
+    "| id | status |",
+    "| --- | --- |",
+    "| 6a  | ✅ done |",
+  ].join("\n");
+  const packages = [
+    { name: "@adaptivemcp/spec", dir: "packages/spec" },
+    { name: "@adaptivemcp/memory", dir: "packages/memory" },
+  ];
+
+  it("accepts a package mention and a padded item row", () => {
+    expect(roadmapInventoryFailures(roadmap, packages, ["6a"])).toEqual([]);
+  });
+
+  it("fails a package the roadmap never mentions", () => {
+    expect(
+      roadmapInventoryFailures(
+        roadmap,
+        [...packages, { name: "@adaptivemcp/queue", dir: "packages/queue" }],
+        ["6a"],
+      ),
+    ).toEqual(["docs/ROADMAP.md does not mention @adaptivemcp/queue"]);
+  });
+
+  it("fails a missing item row", () => {
+    expect(roadmapInventoryFailures(roadmap, packages, ["6a", "6b"])).toEqual([
+      "docs/ROADMAP.md is missing item row 6b",
+    ]);
+  });
+
+  it("fails an empty roadmap outright", () => {
+    expect(roadmapInventoryFailures("", packages, ["6a"])).toEqual(["docs/ROADMAP.md is missing"]);
   });
 });

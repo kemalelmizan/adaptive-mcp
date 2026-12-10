@@ -289,3 +289,101 @@ export function quotedVersionFailures(
   }
   return failures;
 }
+
+/** A package directory and the name its `package.json` declares. */
+export interface PackageEntry {
+  name: string;
+  dir: string;
+}
+
+/**
+ * Every package on disk must be accounted for: published, or explicitly exempted with a
+ * reason. An unlisted package is invisible to consumers and to `pnpm docs` — it is on disk
+ * but in neither story, which is how a new package can sit here unbuilt for a release.
+ */
+export function packageInventoryFailures(
+  packages: readonly PackageEntry[],
+  publishable: readonly string[],
+  unpublished: Readonly<Record<string, string>>,
+): string[] {
+  const failures: string[] = [];
+  for (const pkg of packages) {
+    if (!publishable.includes(pkg.name) && !(pkg.name in unpublished)) {
+      failures.push(
+        `package ${pkg.name} (${pkg.dir}) is neither in PUBLISHABLE_PACKAGES nor the ` +
+          `UNPUBLISHED_PACKAGES allowlist in scripts/check-docs.ts`,
+      );
+    }
+  }
+  return failures;
+}
+
+/** The marker pair around the generated published-package table. */
+const PUBLISHED_TABLE = {
+  start: "<!-- packages:published:start -->",
+  end: "<!-- packages:published:end -->",
+};
+
+/**
+ * The generated table between the markers must list exactly the publishable set.
+ *
+ * Only the marked block is scanned: the README names packages in prose too, and those
+ * mentions are not the table's claim. A missing marker means the table cannot be checked at
+ * all, which is its own failure (`pnpm docs` owns the region).
+ */
+export function readmeTableFailures(
+  readme: string,
+  publishable: readonly string[],
+  label = "README.md",
+): string[] {
+  const start = readme.indexOf(PUBLISHED_TABLE.start);
+  const end = readme.indexOf(PUBLISHED_TABLE.end);
+  if (start === -1 || end === -1) {
+    return [`${label} is missing the packages:published markers`];
+  }
+  const block = readme.slice(start, end);
+  const listed = new Set(
+    [...block.matchAll(/`(@adaptivemcp\/[a-z0-9-]+)`/g)]
+      .map((match) => match[1])
+      .filter((name): name is string => name !== undefined),
+  );
+  const expected = new Set(publishable);
+  const failures: string[] = [];
+  for (const name of expected) {
+    if (!listed.has(name))
+      failures.push(`${label} published table is missing ${name} (run \`pnpm docs\`)`);
+  }
+  for (const name of listed) {
+    if (!expected.has(name)) {
+      failures.push(
+        `${label} published table lists ${name}, which is not in PUBLISHABLE_PACKAGES ` +
+          `(run \`pnpm docs\`)`,
+      );
+    }
+  }
+  return failures;
+}
+
+/**
+ * The ROADMAP must mention every package and keep one row per tracked item id.
+ *
+ * Items are the plan's commitments: a row that disappears takes its status marker with it,
+ * and the status-claim check then has nothing to compare against. Package mentions are the
+ * weaker half — a package absent from the roadmap is either new (add it) or dead (remove it).
+ */
+export function roadmapInventoryFailures(
+  roadmap: string,
+  packages: readonly PackageEntry[],
+  itemIds: readonly string[],
+  label = "docs/ROADMAP.md",
+): string[] {
+  if (!roadmap) return [`${label} is missing`];
+  const failures: string[] = [];
+  for (const pkg of packages) {
+    if (!roadmap.includes(pkg.name)) failures.push(`${label} does not mention ${pkg.name}`);
+  }
+  for (const id of itemIds) {
+    if (!roadmapRow(roadmap, id)) failures.push(`${label} is missing item row ${id}`);
+  }
+  return failures;
+}

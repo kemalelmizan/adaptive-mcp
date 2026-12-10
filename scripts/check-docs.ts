@@ -34,10 +34,12 @@ import { join, resolve } from "node:path";
 import {
   citationFailures,
   claimFailures,
+  packageInventoryFailures,
   proseClaimFailures,
   publishClosureFailures,
   quotedVersionFailures,
-  roadmapRow,
+  readmeTableFailures,
+  roadmapInventoryFailures,
   type CitationIgnore,
   type CitedDocument,
   type DocClaim,
@@ -226,56 +228,24 @@ function read(relPath: string): string {
 }
 
 function checkPackageInventory(): void {
-  for (const dir of listPackageDirs()) {
-    const { name } = readPackageJson(dir);
-    if (!PUBLISHABLE.includes(name) && !(name in UNPUBLISHED_PACKAGES)) {
-      fail(
-        `package ${name} (${dir}) is neither in PUBLISHABLE_PACKAGES nor the ` +
-          `UNPUBLISHED_PACKAGES allowlist in scripts/check-docs.ts`,
-      );
-    }
+  const packages = listPackageDirs().map((dir) => ({ dir, ...readPackageJson(dir) }));
+  for (const message of packageInventoryFailures(packages, PUBLISHABLE, UNPUBLISHED_PACKAGES)) {
+    fail(message);
   }
 }
 
 function checkReadmeTable(): void {
-  const readme = read("README.md");
-  const start = readme.indexOf("<!-- packages:published:start -->");
-  const end = readme.indexOf("<!-- packages:published:end -->");
-  if (start === -1 || end === -1) {
-    fail("README.md is missing the packages:published markers");
-    return;
-  }
-  const block = readme.slice(start, end);
-  const listed = new Set(
-    [...block.matchAll(/`(@adaptivemcp\/[a-z0-9-]+)`/g)]
-      .map((match) => match[1])
-      .filter((name): name is string => name !== undefined),
-  );
-  const expected = new Set(PUBLISHABLE);
-  for (const name of expected) {
-    if (!listed.has(name)) fail(`README published table is missing ${name} (run \`pnpm docs\`)`);
-  }
-  for (const name of listed) {
-    if (!expected.has(name)) {
-      fail(
-        `README published table lists ${name}, which is not in PUBLISHABLE_PACKAGES (run \`pnpm docs\`)`,
-      );
-    }
-  }
+  for (const message of readmeTableFailures(read("README.md"), PUBLISHABLE)) fail(message);
 }
 
 function checkRoadmapInventory(): void {
-  const roadmap = read("docs/ROADMAP.md");
-  if (!roadmap) {
-    fail("docs/ROADMAP.md is missing");
-    return;
-  }
-  for (const dir of listPackageDirs()) {
-    const { name } = readPackageJson(dir);
-    if (!roadmap.includes(name)) fail(`docs/ROADMAP.md does not mention ${name}`);
-  }
-  for (const id of ROADMAP_ITEMS) {
-    if (!roadmapRow(roadmap, id)) fail(`docs/ROADMAP.md is missing item row ${id}`);
+  const packages = listPackageDirs().map((dir) => ({ dir, ...readPackageJson(dir) }));
+  for (const message of roadmapInventoryFailures(
+    read("docs/ROADMAP.md"),
+    packages,
+    ROADMAP_ITEMS,
+  )) {
+    fail(message);
   }
 }
 
