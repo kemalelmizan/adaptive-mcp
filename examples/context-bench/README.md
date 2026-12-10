@@ -143,8 +143,9 @@ CONTEXT_BENCH_API_KEY=… \
     --model http://127.0.0.1:8080/v1 --model-name qwen3-coder --no-think
 ```
 
-`--model-profile capable|limited` picks the `routed` arm. It matters: the same model scores
-differently under the two profiles, and a run that forgets the flag reports the wrong row.
+`--model-profile capable|limited` picks the `routed` arm, and `--context-budget <tokens>`
+declares the window the "load everything" arm has to fit in. Both matter: the same model scores
+differently under the two profiles, and a run that forgets a flag reports the wrong row.
 
 Recorded 2026-11-06, llama.cpp, temperature 0, one run per model. `--no-think` sets
 `chat_template_kwargs: { enable_thinking: false }`, without which Qwen3 spends the
@@ -254,19 +255,23 @@ token budget bounds the cheapest policy. The `routed` row takes the policy those
 
 The budget is the host's declared context window and it is an argument, not a constant buried
 in the predicate: a host with a smaller window passes its own, and the "load everything" arm
-disappears when the corpus does not fit. The default is 8192 to match the harness's
-`-c 8192`.
+disappears when the corpus does not fit. Declare it with `--context-budget <tokens>` or
+`CONTEXT_BENCH_CONTEXT_BUDGET` (flag wins); a malformed value is an error rather than a silent
+fallback to the default, which is 8192 to match the harness's `-c 8192`.
 
 ```
-qwen3-coder-30b  --model-profile capable   routed 11/11 @365   (fresh: progressive 11/11 @365)
-qwen3-8b         --model-profile limited   routed 10/11 @408   (everything: corpus 408 ≤ budget 8192)
+qwen3-coder-30b  --model-profile capable                    routed 11/11 @365   (fresh: progressive 11/11 @365)
+qwen3-8b         --model-profile limited                    routed 10/11 @408   (everything: corpus 408 ≤ budget 8192)
+qwen3-8b         --model-profile limited --context-budget 200 routed  9/11 @440   (retain: corpus 408 > budget 200)
 ```
 
-Both rows were measured on 2026-12-10 on the hosts below. The 8B gains a task and 32 fewer
-tokens over the retention arm (`routed` was 9/11 @440 before the third arm); the 30B is
-unchanged at 11/11 @365, because the capable profile never takes the new arm. The 2026-11-07
-runs already showed `all-upfront` at 10/11 on the 8B, so this is the seam choosing an arm that
-was already better, not a new measurement.
+All three rows were measured on 2026-12-10 on the hosts below. With the default budget the 8B
+gains a task and 32 fewer tokens over retention (`routed` was 9/11 @440 before the third arm);
+the 30B is unchanged at 11/11 @365, because the capable profile never takes the new arm.
+Declaring a 200-token budget on the same 8B makes the fallback visible end to end: the log
+reads `routed: limited → retain the working set (corpus 408 tokens > budget 200)` and the row
+returns to retention's 9/11 @440. The 2026-11-07 runs already showed `all-upfront` at 10/11 on
+the 8B, so this is the seam choosing an arm that was already better, not a new measurement.
 
 `routed` matches the best arm available to the model it serves, and no single policy wins
 both: retention beats fresh on the 8B and loses to it on the 30B, and loading everything wins

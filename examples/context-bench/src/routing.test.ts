@@ -5,7 +5,14 @@ import { MemoryStore } from "@adaptivemcp/memory";
 import { adaptive, seedEdges } from "./adaptive.js";
 import { CORPUS } from "./corpus.js";
 import { allUpfront, progressive, type Strategy } from "./strategies.js";
-import { corpusTokens, policyFor, profileFromEnv, routed } from "./routing.js";
+import {
+  DEFAULT_CONTEXT_BUDGET,
+  budgetFromEnv,
+  corpusTokens,
+  policyFor,
+  profileFromEnv,
+  routed,
+} from "./routing.js";
 import { TASKS } from "./tasks.js";
 
 function arms(): {
@@ -49,6 +56,48 @@ describe("routing on model capability", () => {
     expect(corpusTokens(CORPUS)).toBe(allUpfront(TASKS[0]!, CORPUS).tokens);
   });
 
+  it("reads the budget from the flag, then the environment, and rejects nonsense", () => {
+    // The README says a host with a smaller window "passes its own", so it has to be
+    // passable — and a malformed value must fail loudly rather than silently running with
+    // the default window the host was trying to avoid.
+    expect(budgetFromEnv([], {})).toBe(DEFAULT_CONTEXT_BUDGET);
+    expect(budgetFromEnv([], { CONTEXT_BENCH_CONTEXT_BUDGET: "512" })).toBe(512);
+    expect(
+      budgetFromEnv(["--context-budget", "256"], { CONTEXT_BENCH_CONTEXT_BUDGET: "512" }),
+    ).toBe(256);
+
+    expect(() => budgetFromEnv(["--context-budget"], {})).toThrow(/expects a value/);
+    for (const bad of ["0", "-1", "12.5", "abc", "200k"]) {
+      expect(() => budgetFromEnv(["--context-budget", bad], {}), bad).toThrow(
+        /positive integer number of tokens/,
+      );
+    }
+    expect(() => budgetFromEnv([], { CONTEXT_BENCH_CONTEXT_BUDGET: "nope" })).toThrow(
+      /positive integer number of tokens/,
+    );
+  });
+
+  it("takes the retention arm when a declared budget is smaller than the corpus", () => {
+    // The boundary is inclusive: the corpus exactly at the budget fits; one token short
+    // does not, and the routed row must then behave like retention, not like all-upfront.
+    const fits = corpusTokens(CORPUS);
+    expect(policyFor("limited", { corpusTokens: fits, budget: fits })).toBe("everything");
+    expect(policyFor("limited", { corpusTokens: fits, budget: fits - 1 })).toBe("retain");
+
+    const reference = arms();
+    const expected = pass(reference.retain);
+    reference.memory.close();
+
+    const subject = arms();
+    const actual = pass(routed("limited", subject, { budget: fits - 1 }));
+    subject.memory.close();
+
+    expect(actual.map((r) => r.loaded)).toEqual(expected.map((r) => r.loaded));
+    expect(actual.map((r) => r.tokens)).toEqual(expected.map((r) => r.tokens));
+    // And it is a real fallback: loading everything would have loaded every document.
+    expect(actual[0]?.loaded).not.toEqual(CORPUS.map((doc) => doc.id));
+  });
+
   it("defaults to capable, and rejects anything else", () => {
     expect(profileFromEnv([], {})).toBe("capable");
     expect(profileFromEnv([], { CONTEXT_BENCH_MODEL_PROFILE: "limited" })).toBe("limited");
@@ -71,9 +120,12 @@ describe("routing on model capability", () => {
     const cases = [
       { profile: "capable", pick: (a: ReturnType<typeof arms>) => a.fresh, budget: undefined },
       { profile: "limited", pick: (a: ReturnType<typeof arms>) => a.everything, budget: undefined },
-      // A budget the corpus cannot fit takes the retention arm; 1 token is the clearest
-      // way to say "no corpus fits".
-      { profile: "limited", pick: (a: ReturnType<typeof arms>) => a.retain, budget: 1 },
+      // One token below the corpus size is the boundary that must fall back to retention.
+      {
+        profile: "limited",
+        pick: (a: ReturnType<typeof arms>) => a.retain,
+        budget: corpusTokens(CORPUS) - 1,
+      },
     ] as const;
 
     for (const { profile, pick, budget } of cases) {

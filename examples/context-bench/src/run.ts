@@ -15,13 +15,7 @@ import { deterministicOutcomes } from "./deterministic.js";
 import { answersCorrectly, askModel, modelFromEnv } from "./model.js";
 import { adaptive, learnFromTask, seedEdges } from "./adaptive.js";
 import { representationRatio } from "./representation.js";
-import {
-  DEFAULT_CONTEXT_BUDGET,
-  corpusTokens,
-  policyFor,
-  profileFromEnv,
-  routed,
-} from "./routing.js";
+import { budgetFromEnv, corpusTokens, policyFor, profileFromEnv, routed } from "./routing.js";
 import { allUpfront, compiled, idIndex, lexical, progressive } from "./strategies.js";
 import { TASKS } from "./tasks.js";
 import { MemoryStore } from "@adaptivemcp/memory";
@@ -52,14 +46,14 @@ if (interesting.length > 0) {
 const model = modelFromEnv(argv);
 if (model) {
   const profile = profileFromEnv(argv);
-  const budget = DEFAULT_CONTEXT_BUDGET;
+  const budget = budgetFromEnv(argv);
   const corpusSize = corpusTokens(CORPUS);
   const policy = policyFor(profile, { corpusTokens: corpusSize, budget });
   const policyNote =
     policy === "everything"
       ? ` (corpus ${corpusSize} tokens ≤ budget ${budget})`
       : policy === "retain"
-        ? " the working set"
+        ? ` the working set (corpus ${corpusSize} tokens > budget ${budget})`
         : " the retrieved set";
   console.log(
     `\nmodel: ${model.model} at ${model.baseURL}${model.strict ? " (strict answers)" : ""}` +

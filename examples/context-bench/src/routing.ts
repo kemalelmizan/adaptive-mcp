@@ -72,6 +72,34 @@ export function policyFor(profile: ModelProfile, options: RoutingOptions = {}): 
   return "retain";
 }
 
+/**
+ * Read the context budget from the flags, then the environment; `DEFAULT_CONTEXT_BUDGET`
+ * when neither is given.
+ *
+ * A malformed value is an error rather than a silent fallback: a host that meant to declare
+ * a small window and typed `--context-budget 200k` would otherwise run with 8192 and get the
+ * "load everything" arm it was trying to avoid.
+ */
+export function budgetFromEnv(argv: string[], env: NodeJS.ProcessEnv = process.env): number {
+  const at = argv.indexOf("--context-budget");
+  if (at >= 0) {
+    const value = argv[at + 1];
+    if (value === undefined) throw new Error("--context-budget expects a value");
+    return parseBudget(value, "--context-budget");
+  }
+  const fromEnv = env.CONTEXT_BENCH_CONTEXT_BUDGET;
+  if (fromEnv === undefined) return DEFAULT_CONTEXT_BUDGET;
+  return parseBudget(fromEnv, "CONTEXT_BENCH_CONTEXT_BUDGET");
+}
+
+function parseBudget(raw: string, source: string): number {
+  const budget = Number(raw);
+  if (!Number.isInteger(budget) || budget <= 0) {
+    throw new Error(`${source} must be a positive integer number of tokens, not "${raw}"`);
+  }
+  return budget;
+}
+
 /** Read the profile from the flags; `capable` is the default because it is the safe one. */
 export function profileFromEnv(argv: string[], env: NodeJS.ProcessEnv = process.env): ModelProfile {
   const at = argv.indexOf("--model-profile");
