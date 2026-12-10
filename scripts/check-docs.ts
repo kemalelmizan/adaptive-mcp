@@ -34,11 +34,14 @@ import { join, resolve } from "node:path";
 import {
   citationFailures,
   claimFailures,
+  proseClaimFailures,
   publishClosureFailures,
   roadmapRow,
   type CitationIgnore,
   type CitedDocument,
   type DocClaim,
+  type GuardFiles,
+  type ProseGuard,
 } from "./lib/doc-claims.ts";
 import {
   PUBLISHABLE_PACKAGES,
@@ -280,23 +283,6 @@ function checkClaims(): void {
   for (const message of claimFailures(CLAIMS, roadmap, read)) fail(message);
 }
 
-/**
- * A sentence the docs should no longer contain once a capability ships.
- *
- * The status table has probes; the paragraphs under it did not, which is how 6f
- * ended up marked "✅ done" above a body still saying "does not yet emit". These
- * guards are deliberately ugly regexes over exact stale sentences: a broad rule
- * would fail on history that is worth keeping.
- */
-interface ProseGuard {
-  capability: string;
-  /** File whose presence/content proves the capability. */
-  probeFile: string;
-  probe: RegExp;
-  /** Sentence that must be gone once `probe` matches. */
-  forbidden: RegExp;
-}
-
 const PROSE_GUARDS: ProseGuard[] = [
   {
     capability: "budget / require_approval are emitted in the derived view",
@@ -410,18 +396,13 @@ function checkDocVersions(): void {
 }
 
 function checkProseClaims(): void {
-  const roadmap = read("docs/ROADMAP.md");
-  for (const guard of PROSE_GUARDS) {
-    // A missing probe file means the capability is not in this checkout (the
-    // sibling agent repo is absent on a clean checkout), so the claim cannot be contradicted.
-    if (!existsSync(resolve(REPO_ROOT, guard.probeFile))) continue;
-    if (!guard.probe.test(read(guard.probeFile))) continue;
-    if (guard.forbidden.test(roadmap)) {
-      fail(
-        `docs/ROADMAP.md still says "${guard.forbidden.source}" while ` +
-          `${guard.probeFile} shows ${guard.capability}; update the prose`,
-      );
-    }
+  const files: GuardFiles = {
+    exists: (relPath) => existsSync(resolve(REPO_ROOT, relPath)),
+    read,
+  };
+  const prose = read("docs/ROADMAP.md");
+  for (const message of proseClaimFailures(PROSE_GUARDS, "docs/ROADMAP.md", prose, files)) {
+    fail(message);
   }
 }
 

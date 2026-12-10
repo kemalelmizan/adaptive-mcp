@@ -199,3 +199,56 @@ export function citationFailures(
   }
   return failures;
 }
+
+/**
+ * A sentence the prose should no longer contain once a capability ships.
+ *
+ * The status table has probes; the paragraphs under it did not, which is how item 6f ended
+ * up marked "✅ done" above a body still saying "does not yet emit". These guards are
+ * deliberately ugly regexes over exact stale sentences: a broad rule would fail on history
+ * worth keeping.
+ */
+export interface ProseGuard {
+  capability: string;
+  /** File whose presence/content proves the capability. */
+  probeFile: string;
+  probe: RegExp;
+  /** Sentence that must be gone once `probe` matches. */
+  forbidden: RegExp;
+}
+
+/** Filesystem access the prose rule needs, injected so tests can fabricate a checkout. */
+export interface GuardFiles {
+  /** Whether the path is in *this* checkout — a probe file may live in a sibling repo. */
+  exists(path: string): boolean;
+  /** The file's text (unused when absent). */
+  read(path: string): string;
+}
+
+/**
+ * Stale sentences left behind by a capability that has since shipped.
+ *
+ * A guard only speaks when both halves are true: the probe file is in this checkout and its
+ * content matches. A missing probe file means the capability is not here (the sibling
+ * `agent` repo on a clean checkout), so the prose cannot be contradicted — an absent file
+ * must not be read as an empty one that fails or passes by accident.
+ */
+export function proseClaimFailures(
+  guards: readonly ProseGuard[],
+  proseLabel: string,
+  prose: string,
+  files: GuardFiles,
+): string[] {
+  const failures: string[] = [];
+  for (const guard of guards) {
+    if (!files.exists(guard.probeFile)) continue;
+    if (!guard.probe.test(files.read(guard.probeFile))) continue;
+    if (guard.forbidden.test(prose)) {
+      failures.push(
+        `${proseLabel} still says "${guard.forbidden.source}" while ` +
+          `${guard.probeFile} shows ${guard.capability}; update the prose`,
+      );
+    }
+  }
+  return failures;
+}

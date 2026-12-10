@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   citationFailures,
   claimFailures,
+  proseClaimFailures,
   publishClosureFailures,
   roadmapRow,
   statusLevel,
@@ -217,5 +218,75 @@ describe("prose citations", () => {
         existsIn([]),
       ),
     ).toEqual(["docs/other.md cites `packages/sdk/src/client.ts`, which does not exist"]);
+  });
+});
+
+describe("stale prose guards", () => {
+  const guard = {
+    capability: "the agent repo has an HTTP MCP transport",
+    probeFile: "../agent/src/mcp/http.ts",
+    probe: /class HttpToolset/,
+    forbidden: /no HTTP transport in the agent yet/,
+  };
+  const stale = "Roadmap: no HTTP transport in the agent yet.";
+  const files = (checkout: Record<string, string>) => ({
+    exists: (path: string) => Object.hasOwn(checkout, path),
+    read: (path: string) => checkout[path] ?? "",
+  });
+
+  it("fails when the probe is present, matches, and the sentence survived", () => {
+    expect(
+      proseClaimFailures(
+        [guard],
+        "docs/ROADMAP.md",
+        stale,
+        files({ [guard.probeFile]: "export class HttpToolset {}" }),
+      ),
+    ).toEqual([
+      'docs/ROADMAP.md still says "no HTTP transport in the agent yet" while ' +
+        "../agent/src/mcp/http.ts shows the agent repo has an HTTP MCP transport; " +
+        "update the prose",
+    ]);
+  });
+
+  it("stays silent when the probe file is absent from this checkout", () => {
+    // The sibling agent repo is not checked out in CI; an absent file must not be read as
+    // an empty one. The `^` probe would match an empty string, which is the trap.
+    const matchesAnything = { ...guard, probe: /^/ };
+    expect(proseClaimFailures([matchesAnything], "docs/ROADMAP.md", stale, files({}))).toEqual([]);
+  });
+
+  it("stays silent when the file exists but the capability is not in it", () => {
+    expect(
+      proseClaimFailures(
+        [guard],
+        "docs/ROADMAP.md",
+        stale,
+        files({ [guard.probeFile]: "// transport not written yet" }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("passes when the stale sentence is already gone", () => {
+    expect(
+      proseClaimFailures(
+        [guard],
+        "docs/ROADMAP.md",
+        "Roadmap: HTTP transport is implemented.",
+        files({ [guard.probeFile]: "export class HttpToolset {}" }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps each guard independent", () => {
+    const other = { ...guard, probeFile: "packages/x/src/y.ts", forbidden: /never shipped/ };
+    expect(
+      proseClaimFailures(
+        [guard, other],
+        "docs/ROADMAP.md",
+        `${stale} never shipped.`,
+        files({ [guard.probeFile]: "export class HttpToolset {}" }),
+      ),
+    ).toHaveLength(1);
   });
 });
