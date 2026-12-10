@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatTable, summarise } from "./bench.js";
 import { deterministicOutcomes } from "./deterministic.js";
+import { TASKS } from "./tasks.js";
 
 /**
  * The published deterministic table, as a test.
@@ -162,6 +163,19 @@ describe("the recorded deterministic table", () => {
       RECORDED.map((row) => row.strategy),
     );
     expect(summaries.every((summary) => summary.total === 11)).toBe(true);
+  });
+
+  it("lexical misses exactly the hidden-dependency tasks, as the README says", () => {
+    // README: "`lexical` reaches 8 of 11: it misses exactly the three hidden tasks and
+    // nothing else." The pass count is pinned above; this pins *which* tasks, so a ranking
+    // change that loses a fourth — or starts finding a hidden one — cannot leave that
+    // sentence describing a different run.
+    const missed = deterministicOutcomes()
+      .filter((outcome) => outcome.strategy === "lexical(top3)" && !outcome.success)
+      .map((outcome) => outcome.taskId);
+    const hidden = TASKS.filter((task) => task.hiddenDependency === true).map((task) => task.id);
+
+    expect(missed).toEqual(hidden);
   });
 
   for (const row of RECORDED) {
