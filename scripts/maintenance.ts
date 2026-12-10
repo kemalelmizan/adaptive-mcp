@@ -12,6 +12,7 @@
  * source. Use `release.ts` for distribution.
  */
 
+import { staleDistDirs, statusLines, type PackageRow } from "./lib/maintenance-report.ts";
 import {
   PUBLISHABLE_PACKAGES,
   listPackageDirs,
@@ -28,18 +29,21 @@ type Command = "status" | "stale-dist" | "docs" | "check" | "outdated";
 const command = (process.argv[2] as Command) ?? "status";
 
 function reportStatus(): void {
-  console.log(`workspace @ ${gitSha()}  dirty=${isDirty()}`);
-  for (const dir of listPackageDirs()) {
+  const packages: PackageRow[] = listPackageDirs().map((dir) => {
     const pkg = readPackageJson(dir);
-    const built = hasDist(dir) ? "built" : "NO DIST";
-    const flag = pkg.private ? " (private)" : "";
-    console.log(`  ${pkg.name.padEnd(28)} ${pkg.version.padEnd(8)} ${built}${flag}`);
+    return { name: pkg.name, version: pkg.version, built: hasDist(dir), private: pkg.private };
+  });
+  for (const line of statusLines(
+    { sha: gitSha(), dirty: isDirty() },
+    packages,
+    PUBLISHABLE_PACKAGES,
+  )) {
+    console.log(line);
   }
-  console.log(`publishable: ${PUBLISHABLE_PACKAGES.join(", ")}`);
 }
 
 function reportStaleDist(): void {
-  const missing = listPackageDirs().filter((d) => !hasDist(d));
+  const missing = staleDistDirs(listPackageDirs(), hasDist);
   if (missing.length === 0) {
     console.log("all packages have dist/ outputs.");
     return;
