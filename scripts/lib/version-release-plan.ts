@@ -100,20 +100,38 @@ export function releaseVersion(
   return versions.sort((a, b) => -compareVersions(a, b))[0] ?? "0.0.0";
 }
 
+/**
+ * The tag a release records.
+ *
+ * A workspace release is `vX.Y.Z`, the version everything published under. A release scoped to
+ * one package is `name-vX.Y.Z`: `vX.Y.Z` is taken by the workspace history (the tags run
+ * v0.1.0 → v0.7.1), so a scoped run would either collide with an old release or claim a
+ * workspace version that was never cut. The release workflow accepts both shapes.
+ */
+export function releaseTag(version: string, scope?: readonly string[]): string {
+  if (scope?.length === 1) return `${scope[0]!.replace("@adaptivemcp/", "")}-v${version}`;
+  return `v${version}`;
+}
+
+/** The commit and tag subject: `@adaptivemcp/*` when the release is the whole workspace. */
+export function releaseMessage(version: string, scope?: readonly string[]): string {
+  if (scope?.length === 1) return `release: ${scope[0]} v${version}`;
+  return `release: @adaptivemcp/* v${version}`;
+}
+
 /** The three lines that say what the tag will claim. */
-export function releaseLines(version: string): string[] {
-  const tag = `v${version}`;
+export function releaseLines(version: string, scope?: readonly string[]): string[] {
   return [
     `[version-release] release version: ${version}`,
-    `[version-release] tag: ${tag}`,
-    `[version-release] message: release: @adaptivemcp/* ${tag}`,
+    `[version-release] tag: ${releaseTag(version, scope)}`,
+    `[version-release] message: ${releaseMessage(version, scope)}`,
   ];
 }
 
 /** The line a dry run prints instead of touching git. */
 export function dryRunLine(version: string, scopedPackages?: readonly string[]): string {
   return (
-    `[version-release] --dry-run: would tag v${version} from ` +
+    `[version-release] --dry-run: would tag ${releaseTag(version, scopedPackages)} from ` +
     (scopedPackages ? scopedPackages.join(", ") : "all publishable packages") +
     ". No git operations performed."
   );

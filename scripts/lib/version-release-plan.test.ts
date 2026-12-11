@@ -15,7 +15,9 @@ import {
   parseVersionReleaseArgs,
   releaseActions,
   releaseLines,
+  releaseMessage,
   releaseScope,
+  releaseTag,
   releaseVersion,
   tagCommand,
 } from "./version-release-plan.ts";
@@ -82,6 +84,31 @@ describe("version-release's decisions", () => {
         "No git operations performed.",
     );
     expect(dryRunLine("0.7.0", ["@adaptivemcp/spec"])).toContain("from @adaptivemcp/spec.");
+  });
+
+  it("names the package in a scoped release's tag and message", () => {
+    // `v0.2.2` is a workspace version from the history (v0.1.0..v0.7.1); a one-package
+    // release must not reuse that namespace.
+    expect(releaseTag("0.2.2", ["@adaptivemcp/mcp-binary"])).toBe("mcp-binary-v0.2.2");
+    expect(releaseMessage("0.2.2", ["@adaptivemcp/mcp-binary"])).toBe(
+      "release: @adaptivemcp/mcp-binary v0.2.2",
+    );
+    expect(releaseLines("0.2.2", ["@adaptivemcp/mcp-binary"])).toEqual([
+      "[version-release] release version: 0.2.2",
+      "[version-release] tag: mcp-binary-v0.2.2",
+      "[version-release] message: release: @adaptivemcp/mcp-binary v0.2.2",
+    ]);
+    expect(dryRunLine("0.2.2", ["@adaptivemcp/mcp-binary"])).toContain(
+      "would tag mcp-binary-v0.2.2 from @adaptivemcp/mcp-binary.",
+    );
+  });
+
+  it("keeps the workspace tag when the scope is several packages", () => {
+    // Two packages still describe one version line, so the tag stays `vX.Y.Z`.
+    const scope = ["@adaptivemcp/spec", "@adaptivemcp/memory"];
+
+    expect(releaseTag("0.7.1", scope)).toBe("v0.7.1");
+    expect(releaseMessage("0.7.1", scope)).toBe("release: @adaptivemcp/* v0.7.1");
   });
 
   it("takes the highest semver in scope, numerically", () => {

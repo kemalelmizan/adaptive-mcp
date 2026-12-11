@@ -12,6 +12,10 @@
  * `--packages spec,memory` so the tag reflects the right version; without it,
  * it falls back to the highest version among PUBLISHABLE_PACKAGES.
  *
+ * A scope of exactly one package is tagged `<pkg>-vX.Y.Z` rather than `vX.Y.Z`:
+ * the `vX.Y.Z` namespace belongs to workspace releases (v0.1.0 .. v0.7.1), and a
+ * one-package release on its own version line would otherwise reuse it.
+ *
  * Before touching git it verifies that every package in scope is on npm (the
  * registry is polled briefly — it lags a publish by seconds). The tag is a claim
  * about the registry, so a version that is missing refuses the tag rather than
@@ -24,6 +28,7 @@
  *   node scripts/version-release.ts --dry-run             # show what would happen, no push
  *   node scripts/version-release.ts --no-push             # commit + tag, but do not push
  *   node scripts/version-release.ts --skip-verify         # tag without checking npm
+ *                                                        # (required by the tag-first flow)
  *
  * Requires: a clean working tree (the version bump from `release.ts` must be
  * the only change) and a configured git remote.
@@ -48,7 +53,9 @@ import {
   parseVersionReleaseArgs,
   releaseActions,
   releaseLines,
+  releaseMessage,
   releaseScope,
+  releaseTag,
   releaseVersion,
   tagCommand,
 } from "./lib/version-release-plan.ts";
@@ -118,10 +125,10 @@ async function main(): Promise<void> {
   }
 
   const version = currentReleaseVersion();
-  const tag = `v${version}`;
-  const message = `release: @adaptivemcp/* ${tag}`;
+  const tag = releaseTag(version, SCOPED_PACKAGES);
+  const message = releaseMessage(version, SCOPED_PACKAGES);
 
-  for (const line of releaseLines(version)) console.log(line);
+  for (const line of releaseLines(version, SCOPED_PACKAGES)) console.log(line);
 
   // A dry run returns before the actions, but it is `releaseActions` that guarantees no git
   // operation can run: every step below is gated on the plan, not on a second flag check.

@@ -150,7 +150,9 @@ describe("release.ts --tag", () => {
   it("tags the released scope and pushes with --follow-tags", () => {
     // Derived from the manifests, not pinned: every release bumps these, and a hardcoded
     // version failed this test for a reason that had nothing to do with `--tag`.
-    const scoped = `v${packageVersion("@adaptivemcp/middleware")}`;
+    const version = packageVersion("@adaptivemcp/middleware");
+    // A one-package release names the package: `vX.Y.Z` belongs to workspace releases.
+    const scoped = `middleware-v${version}`;
     const highest = `v${releaseVersion(PUBLISHABLE_PACKAGES, packageVersion)}`;
     // `middleware` is not the highest publishable version, so the tag proves the `--packages`
     // scope reached `version-release.ts` rather than "all publishable".
@@ -164,7 +166,7 @@ describe("release.ts --tag", () => {
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("--tag: committing version bump + pushing tag");
 
-    const message = `release: @adaptivemcp/* ${scoped}`;
+    const message = `release: @adaptivemcp/middleware v${version}`;
     expect(out.gitCalls.filter((call) => call === `commit -m ${message}`)).toHaveLength(1);
     expect(out.gitCalls.filter((call) => call === `tag -a ${scoped} -m ${message}`)).toHaveLength(
       1,

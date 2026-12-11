@@ -56,7 +56,9 @@ know about each other.
 
 - A release is recorded as an **annotated git tag** `vX.Y.Z` (note the `v`
   prefix. npm has no prefix, GitHub does). The tag is independent of npm; it
-  just marks the commit where the version bump landed.
+  just marks the commit where the version bump landed. A release scoped to one
+  package is tagged `<pkg>-vX.Y.Z` (`mcp-binary-v0.2.2`), because `vX.Y.Z` is the
+  workspace's tag namespace and the two histories run on different version lines.
 - `git push --follow-tags` pushes the commit **and** the tag together.
 - The base branch is `main`. Changesets' `baseBranch` is `main`.
 
@@ -114,7 +116,9 @@ safer path if you want to confirm the publish succeeded before creating history.
 
 `version-release.ts` refuses to tag while any package in scope is missing from the
 registry (#55), so the split flow cannot record a release npm cannot serve.
-`--skip-verify` tags anyway, for when the registry itself cannot be read. Both branches are
+`--skip-verify` tags anyway, for when the registry itself cannot be read — and in the
+tag-first flow below, where the workflow publishes *after* the tag, so nothing can be on npm
+yet. Both branches are
 pinned by `scripts/lib/release-gate.test.ts` — the decision lives in
 `scripts/lib/release-gate.ts` with the registry checker injected, so removing the refusal
 fails a test instead of publishing a tag nobody can install.
@@ -125,13 +129,16 @@ Push the tag first; `.github/workflows/release.yml` does the upload through npm'
 trusted publishing (GitHub OIDC — no token, no OTP, nothing to click).
 
 ```bash
-pnpm build:publishable                 # verify the build locally first
-pnpm changeset version                 # consume changesets, bump versions
-git add -A && git commit -S -m "release: @adaptivemcp/* vX.Y.Z"
-git tag -m "release: @adaptivemcp/* vX.Y.Z" vX.Y.Z
-git push origin main vX.Y.Z            # the tag starts the publish
-gh run watch                           # optional: follow the workflow
+pnpm build:publishable                        # verify the build locally first
+pnpm changeset version                        # consume changesets, bump versions
+node scripts/version-release.ts --skip-verify # commit + tag + push; the workflow publishes
+gh run watch                                  # optional: follow the workflow
 ```
+
+`--skip-verify` is required here rather than a shortcut: it skips the "every version is on
+npm" check because nothing is on npm yet — the workflow publishes after the tag and verifies
+there. The tag is `vX.Y.Z` for a workspace release and `<pkg>-vX.Y.Z` when `--packages` names
+a single package; the workflow accepts both (`v*` and `*-v*`).
 
 The workflow runs `pnpm build:publishable` and `node scripts/release.ts --no-version` —
 "publish every version that is not on npm yet" — then waits for the registry to serve them.
@@ -140,19 +147,16 @@ with a raised ceiling (`RELEASE_REGISTRY_TIMEOUT_MS: "300000"`), because npm ans
 publish with "your package is being processed and may take a few minutes".
 
 **One package at a time.** The tag only decides whether the workflow runs; the versions come
-from the tree. So a single-package release uses the tag `version-release.ts --packages <pkg>`
-would derive, e.g.:
+from the tree. Name the package and everything names it:
 
 ```bash
-pnpm changeset version                 # bumps @adaptivemcp/mcp-binary to 0.2.2
-git add -A && git commit -S -m "release: @adaptivemcp/mcp-binary v0.2.2"
-git tag -m "release: @adaptivemcp/mcp-binary v0.2.2" mcp-binary-v0.2.2
-git push origin main mcp-binary-v0.2.2
+pnpm changeset version                                        # @adaptivemcp/mcp-binary -> 0.2.2
+node scripts/version-release.ts --packages mcp-binary --skip-verify
+# commits the bump, tags mcp-binary-v0.2.2, pushes; the workflow publishes it
 ```
 
-The workflow trigger accepts `v*` (workspace release) and `*-v*` (package release). Packages
-that are already on npm are skipped, so the run publishes exactly the versions the commit
-bumped — which is how trust is validated one package at a time.
+Packages that are already on npm are skipped, so the run publishes exactly the versions the
+commit bumped — which is how trust is validated one package at a time.
 
 Per package, npm must trust exactly this workflow (Settings -> Trusted publishing on
 npmjs.com): owner `kemalelmizan`, repository `adaptive-mcp`, workflow `release.yml`, with
@@ -494,7 +498,7 @@ node scripts/release.ts --packages extension,runtime --otp <CODE>
 | `--packages a,b` | `version-release.ts` | Scope the release version/tag to these packages (set automatically by `--tag`). |
 | `--no-push` | `version-release.ts` | Commit + tag locally, don't push. |
 | `--dry-run` | `version-release.ts` | Preview git ops, no changes. |
-| `--skip-verify` | `version-release.ts` | Tag without checking that every package is on npm (only for when the registry cannot be read). |
+| `--skip-verify` | `version-release.ts` | Tag without checking that every package is on npm (when the registry cannot be read, or in the tag-first flow where the workflow publishes after the tag). |
 
 > **Build is never a flag** — it's the separate `pnpm build:publishable` step
 > you run before `release.ts`. The release script has no build flag by design.
