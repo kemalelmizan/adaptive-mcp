@@ -243,4 +243,32 @@ describe("@adaptivemcp/graph-analysis GraphAnalyzer", () => {
     expect(stats.totalExecutions).toBe(4);
     expect(stats.successRate).toBeCloseTo(0.25);
   });
+
+  it("counts a pattern success only when the session completed", () => {
+    // The same rule as `getWorkflowStats`: `common_patterns[].success_rate` used "no failed
+    // node", so an in-progress or cancelled run of the pattern counted as a success.
+    store.recordExecutionNode(
+      node({ id: "p1", sessionId: "s1", workflowId: "wf1", toolName: "step" }),
+    );
+    store.recordExecutionNode(
+      node({ id: "p2", sessionId: "s2", workflowId: "wf1", toolName: "step", status: "started" }),
+    );
+    store.recordExecutionNode(
+      node({
+        id: "p3",
+        sessionId: "s3",
+        workflowId: "wf1",
+        toolName: "step",
+        status: "cancelled",
+      }),
+    );
+    store.recordExecutionNode(
+      node({ id: "p4", sessionId: "s4", workflowId: "wf1", toolName: "step", status: "failed" }),
+    );
+
+    const patterns = analyzer.detectCommonPatterns("wf1", 4);
+    const step = patterns.find((p) => p.pattern === "step");
+    expect(step?.frequency).toBe(1);
+    expect(step?.successRate).toBeCloseTo(0.25);
+  });
 });

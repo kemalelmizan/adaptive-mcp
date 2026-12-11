@@ -496,8 +496,10 @@ export class GraphAnalyzer {
       existing.count++;
       const root = sessionNodes.find(n => !n.parentId);
       if (root?.durationMs) existing.durations.push(root.durationMs);
-      const hasFailure = sessionNodes.some(n => n.status === "failed");
-      if (!hasFailure) existing.successes++;
+      // A pattern's success rate follows the workflow rule: the session succeeded only when
+      // every node completed. A run still in progress or one the host cancelled is not a
+      // success — "no failed node" was counting both.
+      if (sessionNodes.every(n => n.status === "completed")) existing.successes++;
       patternCounts.set(key, existing);
     }
 
