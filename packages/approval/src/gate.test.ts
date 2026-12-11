@@ -71,6 +71,24 @@ describe("@adaptivemcp/approval", () => {
     expect(gate.gate("github.merge_pr", "srv")).toBe("allow");
   });
 
+  it("denies a server-qualified pattern, the form the policy docstring documents", () => {
+    // `denyTools: ["flaky-server/*"]` is the documented example. Only the bare tool name was
+    // matched, so `search` on `flaky-server` was allowed.
+    record(store, "search", 0, 40);
+    store.ensureTool("search", "flaky-server");
+    const gate = new ApprovalGate({
+      memory: store,
+      policy: { denyTools: ["flaky-server/*", "flaky-server/exact_tool"] },
+    });
+
+    expect(gate.gate("search", "flaky-server")).toBe("deny");
+    expect(gate.gate("exact_tool", "flaky-server")).toBe("deny");
+    // The same tool on another server is not covered by a server-qualified pattern.
+    store.ensureTool("search", "other-server");
+    const other = new ApprovalGate({ memory: store, policy: { denyTools: ["flaky-server/*"] } });
+    expect(other.gate("search", "other-server")).toBe("allow");
+  });
+
   it("writes an approval recommendation with the decision payload", () => {
     store.ensureTool("deploy_service", "srv");
     store.setAnnotation({ toolName: "deploy_service", risk: "high" });

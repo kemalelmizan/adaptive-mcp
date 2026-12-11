@@ -60,8 +60,16 @@ export class ApprovalGate {
   gate(toolName: string, serverName?: string): ApprovalDecision {
     const record = this.memory.getTool(toolName, serverName);
 
-    // Check deny list with glob pattern support
-    if (this.policy.denyTools.some(pattern => this.matchGlob(pattern, toolName))) {
+    // Check the deny list against both names a pattern may describe: the bare tool name
+    // (`deploy_service`, `*.delete_*`) and the server-qualified one (`flaky-server/*`, the
+    // example this policy's docstring advertises). Only the bare name used to be tested, so a
+    // qualified pattern matched nothing at all.
+    const names = serverName === undefined ? [toolName] : [toolName, `${serverName}/${toolName}`];
+    if (
+      this.policy.denyTools.some((pattern) =>
+        names.some((name) => this.matchGlob(pattern, name)),
+      )
+    ) {
       this.recordBoundary(toolName, "deny", serverName);
       return "deny";
     }
