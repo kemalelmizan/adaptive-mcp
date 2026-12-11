@@ -1,5 +1,11 @@
 # @adaptivemcp/graph-analysis
 
+## 0.2.10
+
+### Patch Changes
+
+- 661b233: `GraphAnalyzer.getWorkflowForecast` no longer treats an absent observation as a measured zero. A partial session whose recorded nodes carried no duration/cost yet extrapolated `0 / progress` and forecast a 0 ms / $0 run instead of the historical baseline, and a session with no nodes blended its (nonexistent) 0% failure ratio into the historical rate — halving a workflow that failed every previous run to 50%.
+
 ## 0.2.9
 
 ### Patch Changes
