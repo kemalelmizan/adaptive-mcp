@@ -8,12 +8,16 @@ import { describe, expect, it } from "vitest";
 
 import { assertPublished } from "./release-gate.ts";
 import {
+  PUSH_COMMAND,
   checkTree,
+  commitCommand,
   dryRunLine,
   parseVersionReleaseArgs,
   releaseActions,
   releaseLines,
+  releaseScope,
   releaseVersion,
+  tagCommand,
 } from "./version-release-plan.ts";
 
 describe("version-release's decisions", () => {
@@ -130,5 +134,36 @@ describe("version-release's decisions", () => {
     });
 
     expect(logs.join("\n")).toContain("--skip-verify: tagging without checking the registry");
+  });
+});
+
+describe("the git steps", () => {
+  const message = "release: @adaptivemcp/* v0.7.0";
+
+  it("creates an annotated tag with the release message", () => {
+    // A lightweight tag would drop the tagger and the message — the record this script exists
+    // to create.
+    expect(tagCommand("v0.7.0", message)).toEqual(["tag", "-a", "v0.7.0", "-m", message]);
+  });
+
+  it("commits only when something is staged", () => {
+    expect(commitCommand(message, true)).toEqual(["commit", "-m", message]);
+    // A re-run with no bump stages nothing; an empty commit would be a lie.
+    expect(commitCommand(message, false)).toBeUndefined();
+  });
+
+  it("pushes the commit and the tag together", () => {
+    expect([...PUSH_COMMAND]).toEqual(["push", "--follow-tags"]);
+  });
+
+  it("scopes the release to --packages, or to everything publishable", () => {
+    const publishable = ["@adaptivemcp/spec", "@adaptivemcp/memory"];
+    expect(releaseScope({ scopedPackages: ["@adaptivemcp/spec"] }, publishable)).toEqual([
+      "@adaptivemcp/spec",
+    ]);
+    const all = releaseScope({}, publishable);
+    expect(all).toEqual(publishable);
+    // A copy, so a caller cannot mutate the publish set through the scope.
+    expect(all).not.toBe(publishable);
   });
 });

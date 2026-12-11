@@ -118,3 +118,31 @@ export function dryRunLine(version: string, scopedPackages?: readonly string[]):
     ". No git operations performed."
   );
 }
+
+/**
+ * The packages a run is about: `--packages` names the release, and an unset scope means
+ * everything publishable. One value feeds the registry check, the derived version and the
+ * tag, so they cannot disagree about what was released.
+ */
+export function releaseScope(
+  options: Pick<VersionReleaseOptions, "scopedPackages">,
+  publishable: readonly string[],
+): string[] {
+  return options.scopedPackages ?? [...publishable];
+}
+
+/**
+ * The annotated tag command. `-a` matters: a lightweight tag carries no tagger or date, and
+ * the release record this script exists to create would lose its message.
+ */
+export function tagCommand(tag: string, message: string): string[] {
+  return ["tag", "-a", tag, "-m", message];
+}
+
+/** The commit command, or nothing when there is nothing staged (a re-run with no bump). */
+export function commitCommand(message: string, staged: boolean): string[] | undefined {
+  return staged ? ["commit", "-m", message] : undefined;
+}
+
+/** `git push --follow-tags`: the commit and the annotated tag go out together. */
+export const PUSH_COMMAND = ["push", "--follow-tags"] as const;

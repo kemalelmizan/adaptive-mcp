@@ -41,12 +41,16 @@ import {
 } from "./lib/workspace.ts";
 import { RegistryGapError, assertPublished } from "./lib/release-gate.ts";
 import {
+  PUSH_COMMAND,
   checkTree,
+  commitCommand,
   dryRunLine,
   parseVersionReleaseArgs,
   releaseActions,
   releaseLines,
+  releaseScope,
   releaseVersion,
+  tagCommand,
 } from "./lib/version-release-plan.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,7 +74,10 @@ function packageVersion(pkg: string): string {
 
 /** Highest semver among the (scoped) packages — the release version. */
 function currentReleaseVersion(): string {
-  return releaseVersion(SCOPED_PACKAGES ?? [...PUBLISHABLE_PACKAGES], packageVersion);
+  return releaseVersion(
+    releaseScope({ scopedPackages: SCOPED_PACKAGES }, PUBLISHABLE_PACKAGES),
+    packageVersion,
+  );
 }
 
 async function main(): Promise<void> {
@@ -85,7 +92,7 @@ async function main(): Promise<void> {
   // it names are installable: v0.6.0 was tagged while `memory@0.6.0` was never
   // published, because the publish-failure was worked around rather than
   // resumed. Check before any git operation, so a gap costs nothing to fix.
-  const scope = SCOPED_PACKAGES ?? [...PUBLISHABLE_PACKAGES];
+  const scope = releaseScope({ scopedPackages: SCOPED_PACKAGES }, PUBLISHABLE_PACKAGES);
   try {
     await assertPublished({
       scope,
@@ -131,10 +138,11 @@ async function main(): Promise<void> {
       cwd: REPO_ROOT,
       silent: true,
     }).trim();
-    if (staged.length === 0) {
+    const commit = commitCommand(message, staged.length > 0);
+    if (!commit) {
       console.log("[version-release] nothing staged to commit; skipping commit.");
     } else {
-      run("git", ["commit", "-m", message], { cwd: REPO_ROOT });
+      run("git", commit, { cwd: REPO_ROOT });
     }
   }
 
@@ -145,7 +153,7 @@ async function main(): Promise<void> {
     if (tagExists) {
       console.log(`[version-release] tag ${tag} already exists; skipping tag creation.`);
     } else {
-      run("git", ["tag", "-a", tag, "-m", message], { cwd: REPO_ROOT });
+      run("git", tagCommand(tag, message), { cwd: REPO_ROOT });
     }
   }
 
@@ -154,7 +162,7 @@ async function main(): Promise<void> {
     console.log("[version-release] --no-push: commit + tag created locally; not pushed.");
     return;
   }
-  run("git", ["push", "--follow-tags"], { cwd: REPO_ROOT });
+  run("git", [...PUSH_COMMAND], { cwd: REPO_ROOT });
 
   console.log(`[version-release] done. Pushed ${tag} (from ${gitSha()}).`);
 }
