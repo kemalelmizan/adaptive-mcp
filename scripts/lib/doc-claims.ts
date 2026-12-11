@@ -387,3 +387,27 @@ export function roadmapInventoryFailures(
   }
   return failures;
 }
+
+/**
+ * The release runbook and the release workflow must describe the same thing.
+ *
+ * `docs/RELEASE.md` Flow C claims what the workflow does: which tag shapes start it, that it
+ * publishes with `release.ts --no-version`, and that its registry wait has a raised ceiling.
+ * Those are claims about a file nothing checked — narrowing the trigger to `v*` would have
+ * left the runbook telling you to push `mcp-binary-v0.2.2` into a workflow that ignores it.
+ */
+export function releaseWorkflowFailures(workflow: string, docs: string): string[] {
+  const failures: string[] = [];
+  const require = (haystack: string, needle: string, claim: string): void => {
+    if (!haystack.includes(needle)) failures.push(`${claim} no longer mentions \`${needle}\``);
+  };
+
+  // The workflow is what runs; the runbook is what tells you to run it.
+  require(workflow, 'tags: ["v*", "*-v*"]', "the release workflow trigger");
+  require(workflow, "scripts/release.ts --no-version", "the release workflow publish step");
+  require(workflow, "RELEASE_REGISTRY_TIMEOUT_MS", "the release workflow registry wait");
+  require(docs, "*-v*", "docs/RELEASE.md Flow C");
+  require(docs, "release.ts --no-version", "docs/RELEASE.md Flow C");
+  require(docs, "RELEASE_REGISTRY_TIMEOUT_MS", "docs/RELEASE.md Flow C");
+  return failures;
+}

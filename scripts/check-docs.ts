@@ -39,6 +39,7 @@ import {
   publishClosureFailures,
   quotedVersionFailures,
   readmeTableFailures,
+  releaseWorkflowFailures,
   roadmapInventoryFailures,
   type CitationIgnore,
   type CitedDocument,
@@ -249,6 +250,15 @@ function checkRoadmapInventory(): void {
   }
 }
 
+function checkReleaseWorkflow(): void {
+  for (const message of releaseWorkflowFailures(
+    read(".github/workflows/release.yml"),
+    read("docs/RELEASE.md"),
+  )) {
+    fail(message);
+  }
+}
+
 function checkClaims(): void {
   const roadmap = read("docs/ROADMAP.md");
   for (const message of claimFailures(CLAIMS, roadmap, read)) fail(message);
@@ -383,6 +393,7 @@ function main(): void {
   checkPackageInventory();
   checkReadmeTable();
   checkRoadmapInventory();
+  checkReleaseWorkflow();
   checkClaims();
   checkProseClaims();
   checkDocVersions();

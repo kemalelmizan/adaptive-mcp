@@ -12,6 +12,7 @@ import {
   packageInventoryFailures,
   proseClaimFailures,
   readmeTableFailures,
+  releaseWorkflowFailures,
   roadmapInventoryFailures,
   publishClosureFailures,
   quotedVersionFailures,
@@ -431,5 +432,71 @@ describe("ROADMAP inventory", () => {
 
   it("fails an empty roadmap outright", () => {
     expect(roadmapInventoryFailures("", packages, ["6a"])).toEqual(["docs/ROADMAP.md is missing"]);
+  });
+});
+
+describe("the release runbook and the release workflow", () => {
+  const WORKFLOW = `"on":\n  push:\n    tags: ["v*", "*-v*"]\nrun: node scripts/release.ts --no-version`;
+  const DOCS = "accepts `v*` and `*-v*` ... `node scripts/release.ts --no-version`";
+
+  it("passes when both describe the same trigger, command and wait", () => {
+    expect(
+      releaseWorkflowFailures(
+        `${WORKFLOW}\n          RELEASE_REGISTRY_TIMEOUT_MS: "300000"`,
+        `${DOCS} ... RELEASE_REGISTRY_TIMEOUT_MS: "300000"`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("fails a workflow that stopped accepting the per-package tag", () => {
+    // The runbook tells you to push `mcp-binary-v0.2.2`; a `v*`-only trigger ignores it.
+    const narrowed = WORKFLOW.replace('["v*", "*-v*"]', '["v*"]');
+
+    expect(
+      releaseWorkflowFailures(
+        `${narrowed}\nRELEASE_REGISTRY_TIMEOUT_MS`,
+        `${DOCS} RELEASE_REGISTRY_TIMEOUT_MS`,
+      ),
+    ).toEqual(['the release workflow trigger no longer mentions `tags: ["v*", "*-v*"]`']);
+  });
+
+  it("fails a workflow that stopped running the publish script", () => {
+    const renamed = WORKFLOW.replace("scripts/release.ts --no-version", "npm publish");
+
+    expect(
+      releaseWorkflowFailures(
+        `${renamed} RELEASE_REGISTRY_TIMEOUT_MS`,
+        `${DOCS} RELEASE_REGISTRY_TIMEOUT_MS`,
+      ),
+    ).toEqual([
+      "the release workflow publish step no longer mentions `scripts/release.ts --no-version`",
+    ]);
+  });
+
+  it("fails a runbook that stopped naming the per-package tag", () => {
+    // The workflow still accepts `*-v*`; a runbook that only documents `v*` sends you to the
+    // wrong tag name for a single-package release.
+    expect(
+      releaseWorkflowFailures(
+        `${WORKFLOW} RELEASE_REGISTRY_TIMEOUT_MS`,
+        `${DOCS.replaceAll("*-v*", "v*")} RELEASE_REGISTRY_TIMEOUT_MS`,
+      ),
+    ).toEqual(["docs/RELEASE.md Flow C no longer mentions `*-v*`"]);
+  });
+
+  it("fails when either side drops the command or the wait", () => {
+    expect(
+      releaseWorkflowFailures(
+        `${WORKFLOW} RELEASE_REGISTRY_TIMEOUT_MS`,
+        "accepts `v*` and `*-v*` ... RELEASE_REGISTRY_TIMEOUT_MS",
+      ),
+    ).toEqual(["docs/RELEASE.md Flow C no longer mentions `release.ts --no-version`"]);
+
+    expect(releaseWorkflowFailures(WORKFLOW, DOCS)).toContain(
+      "the release workflow registry wait no longer mentions `RELEASE_REGISTRY_TIMEOUT_MS`",
+    );
+    expect(releaseWorkflowFailures(WORKFLOW, DOCS)).toContain(
+      "docs/RELEASE.md Flow C no longer mentions `RELEASE_REGISTRY_TIMEOUT_MS`",
+    );
   });
 });
