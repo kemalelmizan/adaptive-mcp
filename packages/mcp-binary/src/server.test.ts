@@ -35,6 +35,27 @@ function fakeServer(): BinaryMcpServer {
         inputSchema: { a: z.string(), b: z.string() },
         argStyle: "flags",
       },
+      {
+        name: "fake_pair",
+        description: "two positionals",
+        subcommand: "pair",
+        inputSchema: { first: z.string(), second: z.string() },
+        argStyle: "positionals",
+      },
+      {
+        name: "fake_gap",
+        description: "optional first positional",
+        subcommand: "gap",
+        inputSchema: { first: z.string().optional(), second: z.string() },
+        argStyle: "positionals",
+      },
+      {
+        name: "fake_trailing",
+        description: "optional last positional",
+        subcommand: "trailing",
+        inputSchema: { first: z.string(), second: z.string().optional() },
+        argStyle: "positionals",
+      },
     ],
   });
 }
@@ -86,6 +107,42 @@ describe("@adaptivemcp/mcp-binary", () => {
       const res = await client.callTool({ name: "fake_flags", arguments: { a: "1", b: "2" } });
       const text = textOf(res);
       expect(JSON.parse(text)).toEqual({ sub: "flags", rest: ["--a", "1", "--b", "2"] });
+    });
+  });
+
+  it("renders positional args in declaration order, not object order", async () => {
+    const srv = fakeServer();
+    await withClient(srv, async (client) => {
+      const res = await client.callTool({
+        name: "fake_pair",
+        arguments: { second: "B", first: "A" },
+      });
+      expect(JSON.parse(textOf(res))).toEqual({ sub: "pair", rest: ["A", "B"] });
+    });
+  });
+
+  it("refuses to shift a later positional into an omitted earlier slot", async () => {
+    // `Object.values({ second: "B" })` rendered `["B"]`, so the binary read B as
+    // its *first* argument — silently running a different command.
+    const srv = fakeServer();
+    await withClient(srv, async (client) => {
+      const res = (await client.callTool({
+        name: "fake_gap",
+        arguments: { second: "B" },
+      })) as { isError?: boolean };
+      expect(res.isError).toBe(true);
+      expect(textOf(res)).toMatch(/positional argument "first" was omitted/i);
+    });
+  });
+
+  it("renders a positional prefix when only trailing optionals are omitted", async () => {
+    const srv = fakeServer();
+    await withClient(srv, async (client) => {
+      const res = await client.callTool({
+        name: "fake_trailing",
+        arguments: { first: "A" },
+      });
+      expect(JSON.parse(textOf(res))).toEqual({ sub: "trailing", rest: ["A"] });
     });
   });
 

@@ -88,7 +88,7 @@ export class BinaryMcpServer {
             isError: true,
           };
         }
-        const out = await this.run(tool.subcommand, args, tool.argStyle ?? "flags");
+        const out = await this.run(tool, args);
         return {
           content: [{ type: "text", text: out }],
         };
@@ -117,12 +117,12 @@ export class BinaryMcpServer {
   }
 
   /** Spawn the binary, write `input` (if any) to stdin, resolve with stdout. */
-  private run(
-    subcommand: string,
-    args: Record<string, unknown>,
-    style: "flags" | "positionals",
-  ): Promise<string> {
-    const cliArgs = [...(this.opts.baseArgs ?? []), subcommand, ...this.renderArgs(args, style)];
+  private run(tool: BinaryToolSpec, args: Record<string, unknown>): Promise<string> {
+    const cliArgs = [
+      ...(this.opts.baseArgs ?? []),
+      tool.subcommand,
+      ...this.renderArgs(tool, args),
+    ];
     return new Promise((resolve, reject) => {
       const child: ChildProcessWithoutNullStreams = spawn(this.opts.command, cliArgs, {
         stdio: ["pipe", "pipe", "pipe"],
@@ -155,9 +155,31 @@ export class BinaryMcpServer {
     });
   }
 
-  private renderArgs(args: Record<string, unknown>, style: "flags" | "positionals"): string[] {
-    if (style === "positionals") {
-      return Object.values(args).map(String);
+  private renderArgs(tool: BinaryToolSpec, args: Record<string, unknown>): string[] {
+    if ((tool.argStyle ?? "flags") === "positionals") {
+      // Positionals are identified by *position*, so they are rendered in the
+      // schema's declaration order and never compacted. Omitting an earlier
+      // argument used to shift the next value into its slot (`{ second: "B" }`
+      // ran `binary run B`, so B was read as `first`) — silently running the
+      // wrong command. A gap is refused instead of guessed at.
+      const rendered: string[] = [];
+      let gap: string | undefined;
+      for (const key of Object.keys(tool.inputSchema)) {
+        const value = args[key];
+        if (value === undefined || value === null) {
+          gap ??= key;
+          continue;
+        }
+        if (gap !== undefined) {
+          throw new Error(
+            `positional argument "${key}" cannot be rendered because the earlier ` +
+              `positional argument "${gap}" was omitted; positional arguments must be ` +
+              `supplied in order`,
+          );
+        }
+        rendered.push(String(value));
+      }
+      return rendered;
     }
     const out: string[] = [];
     for (const [key, value] of Object.entries(args)) {
