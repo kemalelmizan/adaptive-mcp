@@ -1,5 +1,11 @@
 # @adaptivemcp/extension
 
+## 0.5.12
+
+### Patch Changes
+
+- d6f42ba: `groupMetricCells` keys every cell by a label that now includes every dimension, not only `model`/`decodingProfile`: cells differing in another dimension (the `contextItem`/`contextKind` cells the store records today, or a dimension a host store adds) shared the label `all`, and the later cell silently replaced the earlier in the view's metrics map.
+
 ## 0.5.11
 
 ### Patch Changes

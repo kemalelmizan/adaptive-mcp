@@ -1,5 +1,12 @@
 # @adaptivemcp/examples
 
+## 0.0.41
+
+### Patch Changes
+
+- Updated dependencies [d6f42ba]
+  - @adaptivemcp/extension@0.5.12
+
 ## 0.0.40
 
 ### Patch Changes
