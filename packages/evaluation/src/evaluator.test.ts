@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { MemoryStore } from "@adaptivemcp/memory";
 import { Evaluator } from "./evaluator.js";
-import type { ToolExecutionEvent, ExecutionNode } from "@adaptivemcp/spec";
+import type { ToolExecutionEvent, ExecutionNode, Insight } from "@adaptivemcp/spec";
 
 function node(
   overrides: Partial<ExecutionNode> & { id: string; sessionId: string; workflowId: string },
@@ -26,6 +26,29 @@ function record(store: MemoryStore, toolName: string, failRate: number, calls: n
       timestamp: new Date().toISOString(),
       durationMs: 1000,
       status: failed ? "failed" : "completed",
+      cost: { amount: 0.01, currency: "USD" },
+    };
+    store.recordExecution(event);
+  }
+}
+
+/** Like `record`, with a duration and a batch tag so two passes can share a tool name. */
+function recordTimed(
+  store: MemoryStore,
+  toolName: string,
+  calls: number,
+  durationMs: number,
+  batch = 0,
+): void {
+  store.ensureTool(toolName, "srv");
+  for (let i = 0; i < calls; i++) {
+    const event: ToolExecutionEvent = {
+      id: `${toolName}-${batch}-${i}`,
+      toolName,
+      serverName: "srv",
+      timestamp: new Date().toISOString(),
+      durationMs,
+      status: "completed",
       cost: { amount: 0.01, currency: "USD" },
     };
     store.recordExecution(event);
@@ -64,6 +87,59 @@ describe("@adaptivemcp/evaluation", () => {
     expect(dur).toBeDefined();
     expect(dur?.value).toBe(1000);
     expect(dur?.source).toBe("telemetry");
+  });
+
+  it("reports a latency regression as a finite ratio of a positive baseline", () => {
+    // 20 calls at 100ms establish the baseline; 20 more at 500ms average 300ms, so +200%.
+    recordTimed(store, "slow", 20, 100);
+    evaluator.evaluateAll();
+    recordTimed(store, "slow", 20, 500, 1);
+
+    const insight = evaluator.evaluateAll().find((i) => i.key === "latency_regression");
+    expect(insight).toBeDefined();
+    const value = insight?.value as { regression: number; currentAvg: number; baseline: number };
+    expect(Number.isFinite(value.regression)).toBe(true);
+    expect(value.regression).toBeCloseTo(2, 5);
+    expect(value.currentAvg).toBe(300);
+    expect(value.baseline).toBe(100);
+  });
+
+  it("does not divide by a zero cost baseline", () => {
+    // The evaluator only writes `avg_cost_per_invocation` when the total cost is positive, so
+    // this baseline cannot come from the evaluator itself — but it can come from an older
+    // record (a free model, a currency-less event) or a hand-seeded insight. The guard keeps
+    // the same `Infinity`-to-`null` corruption out of the cost path.
+    store.ensureTool("costly", "srv");
+    store.addInsight({
+      toolName: "costly",
+      serverName: "srv",
+      key: "avg_cost_per_invocation",
+      value: 0,
+      confidence: 0.5,
+      source: "telemetry",
+      observedAt: new Date().toISOString(),
+      sampleSize: 1,
+    } satisfies Insight);
+    recordTimed(store, "costly", 40, 100);
+
+    const insights = evaluator.evaluateAll();
+    expect(insights.some((i) => i.key === "cost_drift")).toBe(false);
+    // The baseline is still refreshed, so the next evaluation has a usable denominator.
+    expect(insights.find((i) => i.key === "avg_cost_per_invocation")?.value).toBeCloseTo(0.01, 6);
+  });
+
+  it("does not divide by a zero latency baseline", () => {
+    // A sub-millisecond tool records 0ms, so the first baseline is 0. Dividing by it makes
+    // the ratio Infinity, which a JSON column stores as `null` — an insight that claims a
+    // regression but cannot say how much.
+    recordTimed(store, "ping", 20, 0);
+    evaluator.evaluateAll();
+    recordTimed(store, "ping", 20, 500, 1);
+
+    const insights = evaluator.evaluateAll();
+    expect(insights.some((i) => i.key === "latency_regression")).toBe(false);
+    // The change is still visible: the average is reported without a made-up percentage.
+    expect(insights.find((i) => i.key === "avg_duration_ms")?.value).toBe(250);
   });
 
   it("confidence saturates near 0.95 for large samples", () => {

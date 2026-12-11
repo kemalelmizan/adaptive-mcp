@@ -432,7 +432,10 @@ export class Evaluator {
       const avgCost = stats.totalCost / stats.invocations;
       // Check if we have a previous cost baseline in insights
       const costInsight = record.insights.find(i => i.key === "avg_cost_per_invocation");
-      if (costInsight && typeof costInsight.value === "number") {
+      // A baseline of 0 makes the ratio undefined, not infinite: "from 0 to x" is not a
+      // percentage change. Without the guard `Infinity` reaches the store, and a JSON column
+      // turns it into `null` — an insight that claims a drift but cannot say how much.
+      if (costInsight && typeof costInsight.value === "number" && costInsight.value > 0) {
         const drift = (avgCost - costInsight.value) / costInsight.value;
         if (Math.abs(drift) > 0.3) { // 30% drift threshold
           insights.push({
@@ -463,7 +466,10 @@ export class Evaluator {
     // Latency regression detection
     if (stats.avgDurationMs != null && stats.invocations >= this.minInvocations * 2) {
       const latencyInsight = record.insights.find(i => i.key === "avg_duration_ms_baseline");
-      if (latencyInsight && typeof latencyInsight.value === "number") {
+      // Same guard, and this one is reachable: a sub-millisecond tool records 0ms, so the
+      // first baseline is 0 and every later evaluation would divide by it. The
+      // `avg_duration_ms` insight still reports the current average.
+      if (latencyInsight && typeof latencyInsight.value === "number" && latencyInsight.value > 0) {
         const regression = (stats.avgDurationMs - latencyInsight.value) / latencyInsight.value;
         if (regression > 0.5) { // 50% regression threshold
           insights.push({
