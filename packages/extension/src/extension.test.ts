@@ -414,6 +414,67 @@ describe("@adaptivemcp/extension", () => {
       expect(doc.nodes).toHaveLength(3);
       expect(doc.next_cursor).toBeUndefined();
     });
+
+    it("refuses a page size that would silently return the wrong page", () => {
+      // `0` and `NaN` slice an empty page and report no cursor — an empty graph the client
+      // cannot continue from. A negative size is worse: `slice(start, start - 1)` counts from
+      // the end, so the page depends on how many nodes exist.
+      seedChainOfNodes(3);
+      const controller = new ExtensionController({ memory: store });
+
+      for (const pageSize of [0, -1, Number.NaN, 1.5]) {
+        expect(() =>
+          controller.executionGraphResourceText("s1", "application/json", { pageSize }),
+        ).toThrow(`pageSize must be a positive whole number, got ${String(pageSize)}`);
+      }
+    });
+
+    it("walks every node exactly once across pages", () => {
+      seedChainOfNodes(5);
+      const controller = new ExtensionController({ memory: store });
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const doc = JSON.parse(
+          controller.executionGraphResourceText("s1", "application/json", {
+            pageSize: 2,
+            ...(cursor ? { cursor } : {}),
+          }) as string,
+        );
+        seen.push(...doc.nodes.map((n: { id: string }) => n.id));
+        cursor = doc.next_cursor;
+      } while (cursor);
+
+      expect(seen).toEqual(["n0", "n1", "n2", "n3", "n4"]);
+    });
+
+    it("treats the etag as page-scoped, not graph-scoped", () => {
+      // The etag covers the nodes of *this* page, so a client that sends page 1's etag while
+      // asking for page 2 must get page 2 — a graph-wide etag would answer "notModified" and
+      // the client would silently keep the wrong page.
+      seedChainOfNodes(5);
+      const controller = new ExtensionController({ memory: store });
+      const first = JSON.parse(
+        controller.executionGraphResourceText("s1", "application/json", { pageSize: 2 }) as string,
+      );
+
+      const samePage = controller.executionGraphResourceText("s1", "application/json", {
+        pageSize: 2,
+        ifNoneMatch: first.etag,
+      });
+      expect(samePage).toEqual({ notModified: true, etag: first.etag });
+
+      const second = controller.executionGraphResourceText("s1", "application/json", {
+        pageSize: 2,
+        cursor: first.next_cursor,
+        ifNoneMatch: first.etag,
+      });
+      expect(typeof second).toBe("string");
+      expect(JSON.parse(second as string).nodes.map((n: { id: string }) => n.id)).toEqual([
+        "n2",
+        "n3",
+      ]);
+    });
   });
 
   describe("execution graph DOT export (Phase 12.2)", () => {

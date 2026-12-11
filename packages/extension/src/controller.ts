@@ -52,6 +52,25 @@ export interface ExtensionControllerOptions {
  * The controller never treats the view as the source of truth. Any change to
  * tool metadata flows: event -> Store -> view.
  */
+/** The default node page when a client names none. */
+const DEFAULT_GRAPH_PAGE_SIZE = 50;
+
+/**
+ * A client's `pageSize`, or the default.
+ *
+ * It has to be a positive whole number: `0` and `NaN` slice an empty page and report no
+ * `next_cursor`, so the client silently receives an empty graph; a negative size is worse,
+ * because `Array.slice(start, start - 1)` counts from the end — the "page" depends on how
+ * many nodes exist.
+ */
+function pageSizeFrom(raw: number | undefined): number {
+  const size = raw ?? DEFAULT_GRAPH_PAGE_SIZE;
+  if (!Number.isInteger(size) || size < 1) {
+    throw new RangeError(`pageSize must be a positive whole number, got ${String(raw)}`);
+  }
+  return size;
+}
+
 export class ExtensionController {
   private memory: Store;
   private yamlPath?: string;
@@ -155,7 +174,7 @@ export class ExtensionController {
 
     const allNodes = graphStore.getNodesBySession && graphStore.getRootNodes ? graphStore.getNodesBySession(sessionId) : [];
 
-    const pageSize = pagination.pageSize ?? 50;
+    const pageSize = pageSizeFrom(pagination.pageSize);
     let startIndex = 0;
     if (pagination.cursor) {
       const cursorIndex = allNodes.findIndex((n) => n.id === pagination.cursor);
