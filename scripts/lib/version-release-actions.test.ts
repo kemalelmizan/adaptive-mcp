@@ -1,6 +1,7 @@
 /**
  * `docs/RELEASE.md`: `version-release.ts --dry-run` previews what the tag would claim and
- * performs no git operation.
+ * performs no git operation, while `--no-push` commits and tags locally and stops before the
+ * remote.
  *
  * The script checks the tree before the dry-run return, so the test cannot rely on the checkout
  * being clean — it puts a fake `git` first on `PATH` that reports a clean tree and records every
@@ -21,8 +22,20 @@ echo "$@" >> "$GIT_LOG"
 case "$1 $2" in
   "status --porcelain") exit 0 ;;
   "rev-parse --short") echo "abc1234" ;;
+  "diff --cached") echo "packages/spec/package.json" ;;
   "tag -l") exit 0 ;;
-  *) exit 1 ;;
+  *) exit 0 ;;
+esac
+`;
+
+/** A registry that serves every requested version, for the paths that need the gate to pass. */
+const FAKE_NPM = `#!/bin/sh
+echo "$@" >> "$NPM_LOG"
+case "$1 $2" in
+  "view --prefer-online") echo "$3" | sed -E 's/^.*@//' ;;
+  "config get") echo "http://127.0.0.1:1/" ;;
+  "whoami") echo "qc-test" ;;
+  *) exit 0 ;;
 esac
 `;
 
@@ -34,7 +47,7 @@ interface Run {
   gitCalls: string[];
 }
 
-function run(args: string[]): Run {
+function run(args: string[], options: { served?: boolean } = {}): Run {
   const dir = mkdtempSync(join(tmpdir(), "version-release-dry-"));
   const bin = join(dir, "bin");
   const gitLog = join(dir, "git.log");
@@ -43,11 +56,18 @@ function run(args: string[]): Run {
   writeFileSync(git, FAKE_GIT);
   chmodSync(git, 0o755);
   writeFileSync(gitLog, "");
+  const npmLog = join(dir, "npm.log");
+  if (options.served) {
+    writeFileSync(join(bin, "npm"), FAKE_NPM);
+    chmodSync(join(bin, "npm"), 0o755);
+    writeFileSync(npmLog, "");
+  }
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${bin}:${process.env.PATH ?? ""}`,
     GIT_LOG: gitLog,
+    NPM_LOG: npmLog,
     // An empty user config, no token, and an unreachable registry. npm retries a failed
     // fetch with backoff by default, which turned this into a 70-second test.
     NPM_CONFIG_USERCONFIG: "/dev/null",
@@ -102,5 +122,25 @@ describe("version-release.ts --dry-run", () => {
     expect(out.stdout).not.toContain("--no-push");
     // No commit, no tag, no push: the three things a bug here would run.
     expect(mutations(out.gitCalls)).toEqual([]);
+  }, 120_000);
+});
+
+describe("version-release.ts --no-push", () => {
+  it("commits and tags locally, and never pushes", () => {
+    // With a registry that serves every version, the run gets past the gate and reaches the
+    // actions — the only place `--no-push` means anything.
+    const out = run(["--no-push"], { served: true });
+
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain("--no-push: commit + tag created locally; not pushed.");
+
+    const commits = out.gitCalls.filter((call) => call.startsWith("commit -m "));
+    const tags = out.gitCalls.filter(
+      (call) => call.startsWith("tag -a v") && call.includes("-m release: @adaptivemcp/* v"),
+    );
+    expect(commits).toHaveLength(1);
+    expect(tags).toHaveLength(1);
+    // The one thing this flag exists to prevent.
+    expect(out.gitCalls.filter((call) => call.startsWith("push"))).toEqual([]);
   }, 120_000);
 });
