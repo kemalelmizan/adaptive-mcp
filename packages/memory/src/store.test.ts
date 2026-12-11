@@ -248,6 +248,33 @@ describe("@adaptivemcp/memory", () => {
     expect(after?.avgDurationMs).toBeCloseTo((1000 + 1000 + 300) / 3);
   });
 
+  it("keeps lastObservedAt at the newest observation", () => {
+    // A report may arrive out of order: `reportObservation` carries its own timestamp, and a
+    // completed graph node used to be stamped at its start. Overwriting the field moved the
+    // derived view's freshness backwards (10:05 then a replayed 10:00 reported 10:00).
+    store.ensureTool("t", "srv");
+    const newest = "2026-12-11T10:05:00.000Z";
+    const replayed = "2026-12-11T10:00:00.000Z";
+    store.recordExecution({
+      id: "a",
+      toolName: "t",
+      serverName: "srv",
+      timestamp: newest,
+      status: "completed",
+      durationMs: 10,
+    });
+    store.recordExecution({
+      id: "b",
+      toolName: "t",
+      serverName: "srv",
+      timestamp: replayed,
+      status: "completed",
+      durationMs: 10,
+    });
+
+    expect(store.getTool("t", "srv")?.stats.lastObservedAt).toBe(newest);
+  });
+
   it("getWorkflowIds returns every distinct workflow id, excluding nulls", () => {
     store.recordExecutionNode(makeNode({ id: "a", workflowId: "wf1" }));
     store.recordExecutionNode(makeNode({ id: "b", workflowId: "wf1" }));

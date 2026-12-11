@@ -1220,7 +1220,13 @@ function foldEvent(stats: ToolStats, event: ToolExecutionEvent): ToolStats {
     avgDurationMs,
     durationCount,
     totalCost,
-    lastObservedAt: event.timestamp,
+    // "Last observed" is monotonic: a report can arrive out of order (a replayed client report
+    // carries its own timestamp, and a completed graph node used to be stamped at its *start*),
+    // and overwriting the field moved the derived view's freshness backwards.
+    lastObservedAt:
+      stats.lastObservedAt === null || event.timestamp > stats.lastObservedAt
+        ? event.timestamp
+        : stats.lastObservedAt,
     avgOutputTokens,
   };
 }

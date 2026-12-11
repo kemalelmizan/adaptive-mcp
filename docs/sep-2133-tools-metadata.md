@@ -218,7 +218,8 @@ considerations*). A conforming server:
 - MUST validate the payload: `duration_ms` and `cost` MUST be finite and
   non-negative (otherwise dropped); `timestamp` MUST be a parseable ISO-8601
   date (otherwise the server substitutes the receipt time so `stats.last_observed_at`
-  stays meaningful).
+  stays meaningful). `last_observed_at` MUST be the **newest** observation: an
+  out-of-order (replayed) report never moves it backwards.
 - SHOULD `ensureTool` before recording so reports for not-yet-known tools are
   accepted gracefully rather than rejected.
 - MAY record `client_id` (when supplied) so it can later support **per-client vs

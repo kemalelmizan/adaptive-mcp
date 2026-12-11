@@ -141,7 +141,10 @@ export class TelemetryRecorder {
       sessionId: node.sessionId,
       workflowId: node.workflowId,
       parentId: node.parentId,
-      timestamp: node.timestamp,
+      // The observation is made now, not when the node started: stamping it with the start
+      // time moved `lastObservedAt` backwards by the call's duration and sorted the completion
+      // before calls that began after it. The node keeps its own start timestamp.
+      timestamp: new Date().toISOString(),
       durationMs: result.durationMs,
       status: "completed",
       output: result.output,
@@ -170,7 +173,7 @@ export class TelemetryRecorder {
       sessionId: node.sessionId,
       workflowId: node.workflowId,
       parentId: node.parentId,
-      timestamp: node.timestamp,
+      timestamp: new Date().toISOString(),
       status: "failed",
       error: { message: error.message, code: error.code },
       model: node.model,

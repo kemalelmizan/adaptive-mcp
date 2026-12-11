@@ -53,4 +53,46 @@ describe("@adaptivemcp/telemetry", () => {
       memory.close();
     }
   });
+
+  it("stamps a completed node's observation at completion, not at its start", () => {
+    // The event is an observation made when the node finishes; stamping it with the node's
+    // start moved `lastObservedAt` back by the call's duration and sorted the completion before
+    // calls that began after it.
+    const memory = new MemoryStore({ path: ":memory:" });
+    try {
+      const rec = new TelemetryRecorder({
+        store: new MemoryBackedTelemetryStore(memory),
+        memory,
+      });
+      const started = new Date(Date.now() - 60_000).toISOString();
+      for (const [id, toolName] of [
+        ["n1", "slow_done"],
+        ["n2", "slow_failed"],
+      ] as const) {
+        memory.recordExecutionNode({
+          id,
+          toolName,
+          serverName: "srv",
+          sessionId: "s1",
+          childrenIds: [],
+          timestamp: started,
+          status: "started",
+        });
+      }
+
+      rec.completeNode("n1", { durationMs: 10 });
+      rec.failNode("n2", { message: "boom" });
+
+      for (const toolName of ["slow_done", "slow_failed"]) {
+        const event = rec.getStore().byTool(toolName, "srv")[0];
+        expect(event?.timestamp).not.toBe(started);
+        expect(Date.parse(event!.timestamp)).toBeGreaterThan(Date.parse(started) + 30_000);
+        expect(memory.getTool(toolName, "srv")?.stats.lastObservedAt).toBe(event?.timestamp);
+      }
+      // The node itself still records when it started.
+      expect(memory.getExecutionNode("n1")?.timestamp).toBe(started);
+    } finally {
+      memory.close();
+    }
+  });
 });
