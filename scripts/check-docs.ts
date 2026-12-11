@@ -328,7 +328,13 @@ function listDocs(): Array<[string, string]> {
  * `doubts.md` and the SEP draft, and the cost is one filesystem lookup per citation.
  */
 function checkCitations(): void {
-  const files: Array<[string, string]> = [["README.md", "README.md"], ...listDocs()];
+  // `scripts/README.md` quotes repo paths too — it linked `docs/ROADMAP.md` for a walkthrough
+  // that lives in `docs/RELEASE.md`, and no guard noticed. Scan it like the others.
+  const files: Array<[string, string]> = [
+    ["README.md", "README.md"],
+    ["scripts/README.md", "scripts/README.md"],
+    ...listDocs(),
+  ];
   const docs: CitedDocument[] = files.map(([label, relative]) => ({
     label,
     text: read(relative),
