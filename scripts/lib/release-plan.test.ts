@@ -14,6 +14,7 @@ import {
   nothingToPublish,
   parsePackagesArg,
   parseReleaseArgs,
+  postPublishOutcome,
   releasePlan,
 } from "./release-plan.ts";
 
@@ -248,5 +249,29 @@ describe("publish outcomes", () => {
 
   it("reports an empty failure without inventing detail", () => {
     expect(classifyPublishError("")).toEqual({ status: "failed", error: "" });
+  });
+});
+
+describe("after the publish", () => {
+  const candidates = ["@adaptivemcp/spec", "@adaptivemcp/memory"] as const;
+
+  it("refuses to tag while a version is still missing from the registry", () => {
+    // The rule behind the v0.6.0 incident: a tag is a claim about npm.
+    expect(postPublishOutcome({ missing: 1, tag: true, candidates })).toEqual({
+      status: "registry-gap",
+    });
+    expect(postPublishOutcome({ missing: 2, tag: false, candidates })).toEqual({
+      status: "registry-gap",
+    });
+  });
+
+  it("tags only when asked, and with the scope that was published", () => {
+    expect(postPublishOutcome({ missing: 0, tag: false, candidates })).toEqual({
+      status: "published",
+    });
+    expect(postPublishOutcome({ missing: 0, tag: true, candidates })).toEqual({
+      status: "published",
+      tagPackages: "@adaptivemcp/spec,@adaptivemcp/memory",
+    });
   });
 });

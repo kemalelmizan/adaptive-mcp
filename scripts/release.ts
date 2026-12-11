@@ -69,6 +69,7 @@ import {
   checkReleaseTree,
   classifyPublishError,
   nothingToPublish,
+  postPublishOutcome,
   parsePackagesArg as validatePackagesArg,
   parseReleaseArgs,
   releasePlan,
@@ -320,7 +321,8 @@ async function main(): Promise<void> {
   // publish loop's own verdict is no longer taken as proof. The registry lags a
   // publish by seconds, hence the poll rather than a single read.
   const missing = await waitForPublished(candidates);
-  if (missing.length > 0) {
+  const outcome = postPublishOutcome({ missing: missing.length, tag: TAG, candidates });
+  if (outcome.status === "registry-gap") {
     console.error("[release] these versions are still not on the registry:");
     for (const m of missing) console.error(`[release]   ${m.pkg}@${m.version}`);
     console.error("[release] not tagging. Re-check the registry, then resume with:");
@@ -330,11 +332,11 @@ async function main(): Promise<void> {
   console.log(`[release] verified ${candidates.length} version(s) on the registry`);
 
   console.log("[release] done.");
-  if (TAG) {
+  if (outcome.tagPackages !== undefined) {
     console.log("[release] --tag: committing version bump + pushing tag");
     run(
       "node",
-      [join(REPO_ROOT, "scripts", "version-release.ts"), "--packages", candidates.join(",")],
+      [join(REPO_ROOT, "scripts", "version-release.ts"), "--packages", outcome.tagPackages],
       {
         cwd: REPO_ROOT,
       },

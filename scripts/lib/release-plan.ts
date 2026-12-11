@@ -182,3 +182,25 @@ export function classifyPublishError(
   if (isAlreadyPublishedError(raw)) return { status: "skipped" };
   return { status: "failed", error: raw.trim().split("\n").slice(-4).join(" | ") };
 }
+
+/**
+ * What happens after publishing, given the registry check.
+ *
+ * The tag is a claim about npm, so a version still missing after the poll refuses it — that
+ * rule is why `v0.6.0` is not repeated (it was tagged while `memory@0.6.0` was unpublished).
+ * The tag arm passes the *released* scope to `version-release.ts` rather than "all publishable
+ * packages", so a `--packages` release is tagged for the packages it actually shipped.
+ */
+export type PostPublishOutcome =
+  { status: "registry-gap" } | { status: "published"; tagPackages?: string };
+
+export function postPublishOutcome(state: {
+  missing: number;
+  tag: boolean;
+  candidates: readonly string[];
+}): PostPublishOutcome {
+  if (state.missing > 0) return { status: "registry-gap" };
+  return state.tag
+    ? { status: "published", tagPackages: state.candidates.join(",") }
+    : { status: "published" };
+}
