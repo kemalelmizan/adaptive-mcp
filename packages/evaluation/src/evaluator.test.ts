@@ -89,6 +89,32 @@ describe("@adaptivemcp/evaluation", () => {
     expect(dur?.source).toBe("telemetry");
   });
 
+  it("reports the timed sample behind a duration insight, not every invocation", () => {
+    // Server-side reports may omit `duration_ms`; the average is then computed over the
+    // observations that carried one (`durationCount`). `sampleSize: invocations` claimed
+    // support the value never had — 20 untimed reports made 2 measurements look like 22.
+    store.ensureTool("report_tool", "srv");
+    for (let i = 0; i < 20; i++) {
+      store.recordExecution({
+        id: `report-${i}`,
+        toolName: "report_tool",
+        serverName: "srv",
+        timestamp: new Date().toISOString(),
+        status: "completed",
+      });
+    }
+    recordTimed(store, "report_tool", 2, 500);
+
+    const insights = evaluator.evaluateAll();
+    for (const key of ["avg_duration_ms", "avg_duration_ms_baseline"]) {
+      const insight = insights.find((i) => i.key === key);
+      expect(insight?.value).toBe(500);
+      expect(insight?.sampleSize).toBe(2);
+      // 0.5 + 2/200, not 0.5 + 22/200.
+      expect(insight?.confidence).toBeCloseTo(0.51, 2);
+    }
+  });
+
   it("reports a latency regression as a finite ratio of a positive baseline", () => {
     // 20 calls at 100ms establish the baseline; 20 more at 500ms average 300ms, so +200%.
     recordTimed(store, "slow", 20, 100);

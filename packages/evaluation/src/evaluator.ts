@@ -410,6 +410,12 @@ export class Evaluator {
 
     const insights: Insight[] = [];
     const now = new Date().toISOString();
+    // Duration insights are computed from the observations that carried a duration
+    // (`durationCount`). Reporting `invocations` as their sample claimed support the value never
+    // had: 20 untimed reports beside 2 measured calls made a 2-measurement average look like it
+    // came from 22. A legacy record has no count; the old fold implied one duration per
+    // invocation, so `invocations` is the honest fallback there.
+    const timedInvocations = stats.durationCount ?? stats.invocations;
 
     if (stats.failureRate >= this.failureRateThreshold) {
       insights.push({
@@ -430,10 +436,10 @@ export class Evaluator {
         serverName: record.serverName,
         key: "avg_duration_ms",
         value: Math.round(stats.avgDurationMs),
-        confidence: confidenceFor(stats.invocations),
+        confidence: confidenceFor(timedInvocations),
         source: "telemetry",
         observedAt: now,
-        sampleSize: stats.invocations,
+        sampleSize: timedInvocations,
       });
     }
 
@@ -487,10 +493,10 @@ export class Evaluator {
             serverName: record.serverName,
             key: "latency_regression",
             value: { regression: Number(regression.toFixed(4)), currentAvg: stats.avgDurationMs, baseline: latencyInsight.value },
-            confidence: confidenceFor(stats.invocations),
+            confidence: confidenceFor(timedInvocations),
             source: "evaluation",
             observedAt: new Date().toISOString(),
-            sampleSize: stats.invocations,
+            sampleSize: timedInvocations,
           });
         }
       }
@@ -500,10 +506,10 @@ export class Evaluator {
         serverName: record.serverName,
         key: "avg_duration_ms_baseline",
         value: stats.avgDurationMs,
-        confidence: confidenceFor(stats.invocations),
+        confidence: confidenceFor(timedInvocations),
         source: "telemetry",
         observedAt: new Date().toISOString(),
-        sampleSize: stats.invocations,
+        sampleSize: timedInvocations,
       });
     }
 
