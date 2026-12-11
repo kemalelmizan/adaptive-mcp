@@ -2,10 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { MemoryStore } from "@adaptivemcp/memory";
 import {
   ExtensionController,
+  groupMetricCells,
   renderToolsMetadata,
   toDocument,
   toToolMetadataView,
   toYaml,
+  toolMetricKey,
 } from "./index.js";
 import { SPEC_VERSION } from "@adaptivemcp/spec";
 import type { ExecutionNode } from "@adaptivemcp/spec";
@@ -96,6 +98,21 @@ describe("@adaptivemcp/extension", () => {
     });
     expect(tool.metrics?.["all decoding=deterministic@qwen/1.0.0"]?.invocations).toBe(1);
     expect(Object.keys(tool.metrics ?? {}).some((key) => key.startsWith("hour:"))).toBe(true);
+  });
+
+  it("keeps cells apart when they differ in a dimension the label did not name", () => {
+    // Context loads are metric cells carrying `contextItem`/`contextKind`; the label only named
+    // model/decoding, so every context cell collapsed to "all" and the last one won.
+    store.recordContext({ item: "readme", kind: "guide", sessionId: "s1", tokens: 10 });
+    store.recordContext({ item: "spec", kind: "doc", sessionId: "s1", tokens: 20 });
+
+    const grouped = groupMetricCells(store.metricCells());
+    const labels = Object.keys(grouped[toolMetricKey("context", "context")] ?? {}).sort();
+
+    expect(labels).toEqual([
+      "all contextItem=readme contextKind=guide",
+      "all contextItem=spec contextKind=doc",
+    ]);
   });
 
   it("aggregateViews merges stores and de-duplicates on (tool, server)", () => {

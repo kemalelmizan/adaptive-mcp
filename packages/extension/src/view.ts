@@ -42,6 +42,15 @@ function cellMetricLabel(cell: MetricCell): string {
   } else if (dims.model !== undefined) {
     parts.push(`model=${dims.model}`);
   }
+  // Any *other* dimension must be part of the label: the schema allows more than model/decoding
+  // (`contextItem`/`contextKind` are recorded today, and a host store may add its own). Two cells
+  // that differed only in an unlisted dimension shared a label, and `groupMetricCells` kept only
+  // the last — every context item but the newest disappeared from the metrics map.
+  const shown = new Set(["model", "decodingProfile", "resolverVersion"]);
+  for (const key of Object.keys(dims).sort()) {
+    const value = dims[key];
+    if (value !== undefined && !shown.has(key)) parts.push(`${key}=${value}`);
+  }
   return parts.join(" ");
 }
 
