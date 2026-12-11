@@ -1,5 +1,12 @@
 # @adaptivemcp/examples
 
+## 0.0.24
+
+### Patch Changes
+
+- Updated dependencies [81f23fa]
+  - @adaptivemcp/orchestration@0.2.9
+
 ## 0.0.23
 
 ### Patch Changes
