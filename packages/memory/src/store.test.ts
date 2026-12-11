@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -666,5 +666,24 @@ describe("@adaptivemcp/memory", () => {
       second.close();
       rmSync(dir, { recursive: true, force: true });
     });
+  });
+});
+
+describe("opening a store", () => {
+  it("names the file when it cannot be opened", () => {
+    // `node:sqlite` stops at "unable to open database file"; a host starting up needs to know
+    // which path it was, and why.
+    const dir = mkdtempSync(join(tmpdir(), "memory-open-"));
+    const missing = join(dir, "nope", "agent.db");
+    expect(() => new MemoryStore({ path: missing })).toThrow(
+      new RegExp(`could not open the memory store at ".*nope/agent\\.db": unable to open`),
+    );
+
+    const junk = join(dir, "junk.txt");
+    writeFileSync(junk, "not a database");
+    expect(() => new MemoryStore({ path: junk })).toThrow(
+      /could not open the memory store at ".*junk\.txt": file is not a database/,
+    );
+    rmSync(dir, { recursive: true, force: true });
   });
 });

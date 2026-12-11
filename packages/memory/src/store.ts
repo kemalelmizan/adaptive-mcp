@@ -145,17 +145,27 @@ export class MemoryStore implements Store {
     this.isMemory = path === ":memory:";
     this.retention = options.retention;
     this.maxModelsPerTool = options.metricCardinality?.maxModelsPerTool ?? 8;
-    this.db = new DatabaseSyncCtor(path, options.dbOptions ?? {});
+    try {
+      this.db = new DatabaseSyncCtor(path, options.dbOptions ?? {});
 
-    const pragmas = { ...DEFAULT_PRAGMAS, ...options.pragmas };
-    if (!this.isMemory) {
-      this.db.exec(`PRAGMA journal_mode = ${pragmas.journalMode}`);
+      const pragmas = { ...DEFAULT_PRAGMAS, ...options.pragmas };
+      if (!this.isMemory) {
+        this.db.exec(`PRAGMA journal_mode = ${pragmas.journalMode}`);
+      }
+      this.db.exec(`PRAGMA synchronous = ${pragmas.synchronous}`);
+      this.db.exec(`PRAGMA foreign_keys = ON`);
+      this.db.exec(`PRAGMA busy_timeout = ${pragmas.busyTimeoutMs}`);
+
+      runMigrations(this.db);
+    } catch (error) {
+      // `node:sqlite` says "unable to open database file" or "file is not a database" and
+      // stops there, so a host opening a store at startup cannot tell which path it was —
+      // and the second error only surfaces at the first statement, not at `open`.
+      throw new Error(
+        `could not open the memory store at "${path}": ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error instanceof Error ? error : undefined },
+      );
     }
-    this.db.exec(`PRAGMA synchronous = ${pragmas.synchronous}`);
-    this.db.exec(`PRAGMA foreign_keys = ON`);
-    this.db.exec(`PRAGMA busy_timeout = ${pragmas.busyTimeoutMs}`);
-
-    runMigrations(this.db);
   }
 
   close(): void {
