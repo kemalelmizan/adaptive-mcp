@@ -1,5 +1,12 @@
 # @adaptivemcp/examples
 
+## 0.0.23
+
+### Patch Changes
+
+- Updated dependencies [956851d]
+  - @adaptivemcp/thin-client@0.5.4
+
 ## 0.0.22
 
 ### Patch Changes
