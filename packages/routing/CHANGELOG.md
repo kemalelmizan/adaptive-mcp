@@ -1,5 +1,11 @@
 # @adaptivemcp/routing
 
+## 0.5.3
+
+### Patch Changes
+
+- abdf429: `perServerLimit` is enforced: `routeTool` now emits a `routing` recommendation when a server's tools together reach 80% of the configured budget (`over_budget` at 100%), instead of ignoring the option. A tool with no server name is not part of a server budget.
+
 ## 0.5.2
 
 ### Patch Changes
