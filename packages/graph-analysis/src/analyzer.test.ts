@@ -193,6 +193,63 @@ describe("@adaptivemcp/graph-analysis GraphAnalyzer", () => {
       expect(forecast.failureProbability).toBe(1);
     });
 
+    it("projects what the session measured once it covers the expected shape", () => {
+      // The live run took 200 ms / $0.02 over the expected two nodes. The historical average
+      // (1500 ms / $0.15) is larger, and taking the max reported the run at the average.
+      store.recordExecutionNode(
+        node({
+          id: "live-root",
+          sessionId: "live",
+          workflowId: "wf1",
+          durationMs: 100,
+          cost: { amount: 0.01 },
+          childrenIds: ["live-child"],
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: "live-child",
+          sessionId: "live",
+          workflowId: "wf1",
+          parentId: "live-root",
+          durationMs: 100,
+          cost: { amount: 0.01 },
+        }),
+      );
+
+      const forecast = analyzer.getWorkflowForecast("live", "wf1");
+      expect(forecast.progressRatio).toBe(1);
+      expect(forecast.projectedDurationMs).toBeCloseTo(200);
+      expect(forecast.projectedCost).toBeCloseTo(0.02);
+    });
+
+    it("falls back to the whole historical run when the session has no measurements yet", () => {
+      // History for another workflow: runs total 1500 ms and 3000 ms including their children,
+      // so the baseline a session with no timings falls back to is 2250 — not the roots' 1500.
+      store.recordExecutionNode(
+        node({ id: "u1-root", sessionId: "u1", workflowId: "wf2", durationMs: 1000, childrenIds: ["u1-child"] }),
+      );
+      store.recordExecutionNode(
+        node({ id: "u1-child", sessionId: "u1", workflowId: "wf2", parentId: "u1-root", durationMs: 500 }),
+      );
+      store.recordExecutionNode(
+        node({ id: "u2-root", sessionId: "u2", workflowId: "wf2", durationMs: 2000, childrenIds: ["u2-child"] }),
+      );
+      store.recordExecutionNode(
+        node({ id: "u2-child", sessionId: "u2", workflowId: "wf2", parentId: "u2-root", durationMs: 1000 }),
+      );
+      store.recordExecutionNode(
+        node({ id: "live-root", sessionId: "untimed", workflowId: "wf2", childrenIds: ["live-child"] }),
+      );
+      store.recordExecutionNode(
+        node({ id: "live-child", sessionId: "untimed", workflowId: "wf2", parentId: "live-root" }),
+      );
+
+      const forecast = analyzer.getWorkflowForecast("untimed", "wf2");
+      expect(forecast.progressRatio).toBe(1);
+      expect(forecast.projectedDurationMs).toBeCloseTo(2250);
+    });
+
     it("returns a zero-baseline forecast for a workflow with no historical runs", () => {
       store.recordExecutionNode(node({ id: "only-root", sessionId: "only", workflowId: "wf-new", durationMs: 500, childrenIds: [] }));
       const forecast = analyzer.getWorkflowForecast("only", "wf-new");

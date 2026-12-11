@@ -431,9 +431,12 @@ export class GraphAnalyzer {
     const historicalRuns = [...historicalSessions.values()];
     const avgNodeCount =
       historicalRuns.length > 0 ? historicalRuns.reduce((sum, run) => sum + run.length, 0) / historicalRuns.length : 0;
+    // The run's duration is the sum of its nodes, the measure `elapsedDurationMs` uses below.
+    // Taking only the root node mixed units: a historical run of 1000 ms + a 500 ms child was a
+    // 1500 ms baseline for a projection that would otherwise add every node.
     const avgDurationMs =
       historicalRuns.length > 0
-        ? historicalRuns.reduce((sum, run) => sum + (run.find(n => !n.parentId)?.durationMs ?? 0), 0) / historicalRuns.length
+        ? historicalRuns.reduce((sum, run) => sum + run.reduce((s, n) => s + (n.durationMs ?? 0), 0), 0) / historicalRuns.length
         : 0;
     const avgCost =
       historicalRuns.length > 0
@@ -448,11 +451,24 @@ export class GraphAnalyzer {
     const elapsedDurationMs = sessionNodes.reduce((sum, n) => sum + (n.durationMs ?? 0), 0);
     const elapsedCost = sessionNodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
 
-    // Extrapolate proportionally to progress; once there's no historical
-    // baseline or the session already covers it, fall back to what's observed.
+    // Extrapolate proportionally to progress. Once the session already covers the expected
+    // shape, the observed total is the estimate; the historical average is only a stand-in for a
+    // session that has measured nothing yet. `Math.max` was neither: a finished 200 ms run was
+    // projected at the 1500 ms historical average because the average was larger.
+    const measuredDuration = sessionNodes.some((n) => n.durationMs !== undefined);
+    const measuredCost = sessionNodes.some((n) => n.cost !== undefined);
     const projectedDurationMs =
-      progressRatio > 0 && progressRatio < 1 ? elapsedDurationMs / progressRatio : Math.max(elapsedDurationMs, avgDurationMs);
-    const projectedCost = progressRatio > 0 && progressRatio < 1 ? elapsedCost / progressRatio : Math.max(elapsedCost, avgCost);
+      progressRatio > 0 && progressRatio < 1
+        ? elapsedDurationMs / progressRatio
+        : measuredDuration
+          ? elapsedDurationMs
+          : avgDurationMs;
+    const projectedCost =
+      progressRatio > 0 && progressRatio < 1
+        ? elapsedCost / progressRatio
+        : measuredCost
+          ? elapsedCost
+          : avgCost;
 
     const failedSoFar = sessionNodes.filter(n => n.status === "failed").length;
     const observedFailureRatio = sessionNodes.length > 0 ? failedSoFar / sessionNodes.length : 0;
