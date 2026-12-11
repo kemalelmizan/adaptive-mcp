@@ -1,5 +1,12 @@
 # @adaptivemcp/examples
 
+## 0.0.22
+
+### Patch Changes
+
+- Updated dependencies [6f5e79c]
+  - @adaptivemcp/routing@0.5.2
+
 ## 0.0.21
 
 ### Patch Changes
