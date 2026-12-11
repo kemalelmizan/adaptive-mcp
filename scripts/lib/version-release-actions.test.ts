@@ -31,10 +31,10 @@ esac
 /** A registry that serves every requested version, for the paths that need the gate to pass. */
 const FAKE_NPM = `#!/bin/sh
 echo "$@" >> "$NPM_LOG"
-case "$1 $2" in
-  "view --prefer-online") echo "$3" | sed -E 's/^.*@//' ;;
-  "config get") echo "http://127.0.0.1:1/" ;;
-  "whoami") echo "qc-test" ;;
+case "$1" in
+  view) echo "$3" | sed -E 's/^.*@//' ;;
+  config) echo "http://127.0.0.1:1/" ;;
+  whoami) echo "qc-test" ;;
   *) exit 0 ;;
 esac
 `;
@@ -47,7 +47,7 @@ interface Run {
   gitCalls: string[];
 }
 
-function run(args: string[], options: { served?: boolean } = {}): Run {
+function run(args: string[], options: { served?: boolean; script?: string } = {}): Run {
   const dir = mkdtempSync(join(tmpdir(), "version-release-dry-"));
   const bin = join(dir, "bin");
   const gitLog = join(dir, "git.log");
@@ -81,7 +81,7 @@ function run(args: string[], options: { served?: boolean } = {}): Run {
 
   const out = spawnSync(
     process.execPath,
-    [join(REPO_ROOT, "scripts", "version-release.ts"), ...args],
+    [join(REPO_ROOT, "scripts", options.script ?? "version-release.ts"), ...args],
     { cwd: REPO_ROOT, encoding: "utf8", env, timeout: 90_000 },
   );
   const gitCalls = readFileSync(gitLog, "utf8")
@@ -142,5 +142,27 @@ describe("version-release.ts --no-push", () => {
     expect(tags).toHaveLength(1);
     // The one thing this flag exists to prevent.
     expect(out.gitCalls.filter((call) => call.startsWith("push"))).toEqual([]);
+  }, 120_000);
+});
+
+describe("release.ts --tag", () => {
+  it("tags the released scope and pushes with --follow-tags", () => {
+    // `middleware` is not the highest publishable version, so a `v0.1.5` tag proves the
+    // `--packages` scope reached `version-release.ts` rather than "all publishable".
+    const out = run(["--tag", "--packages", "middleware"], {
+      served: true,
+      script: "release.ts",
+    });
+
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain("--tag: committing version bump + pushing tag");
+
+    const message = "release: @adaptivemcp/* v0.1.5";
+    expect(out.gitCalls.filter((call) => call === `commit -m ${message}`)).toHaveLength(1);
+    expect(out.gitCalls.filter((call) => call === `tag -a v0.1.5 -m ${message}`)).toHaveLength(1);
+    // `--tag` is the flow that pushes; it is not the `--no-push` one.
+    expect(out.gitCalls.filter((call) => call === "push --follow-tags")).toHaveLength(1);
+    // The version comes from the released scope, not the highest publishable package.
+    expect(out.gitCalls.some((call) => call.includes("v0.7.0"))).toBe(false);
   }, 120_000);
 });
