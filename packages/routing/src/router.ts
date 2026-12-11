@@ -123,9 +123,8 @@ export class Router {
       });
     }
 
-    const budgetRec = this.checkBudget(record);
-    if (budgetRec) {
-      this.memory.addRecommendation(budgetRec);
+    for (const rec of this.checkBudget(record)) {
+      this.memory.addRecommendation(rec);
     }
   }
 
@@ -206,25 +205,55 @@ export class Router {
     return candidates[0];
   }
 
-  /** Emit a budget warning recommendation when a limit is approached/exceeded. */
-  private checkBudget(record: ToolRecord): ToolRecord["recommendations"][number] | undefined {
-    const limit = this.budget.perToolLimit;
-    if (limit == null) return undefined;
-    const spent = record.stats.totalCost;
-    if (spent < limit * 0.8) return undefined;
+  /**
+   * Budget warnings, one per configured limit that is approached or exceeded.
+   *
+   * `perServerLimit` was declared and documented ("warn ... when a tool *or server* is
+   * approaching or over its cost budget") but read by nothing, so a server organised as
+   * many cheap tools could overspend silently. A tool with no server name is not part of
+   * any server's budget.
+   */
+  private checkBudget(record: ToolRecord): ToolRecord["recommendations"] {
+    const out: ToolRecord["recommendations"] = [];
+    const perToolLimit = this.budget.perToolLimit;
+    if (perToolLimit != null && record.stats.totalCost >= perToolLimit * 0.8) {
+      out.push(
+        this.budgetRecommendation(record, "perToolLimit", perToolLimit, record.stats.totalCost),
+      );
+    }
+    const perServerLimit = this.budget.perServerLimit;
+    if (perServerLimit != null && record.serverName !== undefined) {
+      const spent = this.memory
+        .allTools()
+        .filter((other) => other.serverName === record.serverName)
+        .reduce((sum, other) => sum + other.stats.totalCost, 0);
+      if (spent >= perServerLimit * 0.8) {
+        out.push(this.budgetRecommendation(record, "perServerLimit", perServerLimit, spent));
+      }
+    }
+    return out;
+  }
+
+  private budgetRecommendation(
+    record: ToolRecord,
+    field: "perToolLimit" | "perServerLimit",
+    limit: number,
+    spent: number,
+  ): ToolRecord["recommendations"][number] {
     const over = spent >= limit;
+    const subject = field === "perToolLimit" ? "Tool" : "Server";
     return {
       toolName: record.toolName,
       serverName: record.serverName,
       type: "routing",
       payload: {
-        perToolLimit: limit,
+        [field]: limit,
         spent: Number(spent.toFixed(4)),
         status: over ? "over_budget" : "approaching_budget",
       },
       rationale: over
-        ? `Tool has spent ${spent.toFixed(2)} (limit ${limit}). Consider throttling.`
-        : `Tool is at ${(spent / limit).toFixed(0)}% of its cost budget.`,
+        ? `${subject} has spent ${spent.toFixed(2)} (limit ${limit}). Consider throttling.`
+        : `${subject} is at ${(spent / limit).toFixed(0)}% of its cost budget.`,
       confidence: confidenceFor(record.stats.invocations),
       generatedAt: new Date().toISOString(),
     };

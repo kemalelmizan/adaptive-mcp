@@ -161,6 +161,75 @@ describe("@adaptivemcp/routing", () => {
     expect(budget?.payload).toMatchObject({ status: "over_budget" });
   });
 
+  it("enforces perServerLimit across a server's tools", () => {
+    // `perServerLimit` was declared and documented ("warn ... when a tool or server is
+    // approaching or over its cost budget") but read by nothing: only the per-tool limit was
+    // enforced, so a server organised as many cheap tools overspent with no warning.
+    record(store, "read_a", { calls: 40, failRate: 0, durationMs: 50, cost: 0.01 }); // 0.40
+    record(store, "read_b", { calls: 40, failRate: 0, durationMs: 50, cost: 0.01 }); // 0.40
+    router = new Router({ memory: store, budget: { perServerLimit: 0.6 } });
+    router.routeTool("read_a", "srv");
+
+    const recs = store.getTool("read_a", "srv")?.recommendations ?? [];
+    const server = recs.find(
+      (r) =>
+        r.type === "routing" &&
+        (r.payload as { perServerLimit?: number }).perServerLimit === 0.6,
+    );
+    expect(server?.payload).toMatchObject({ perServerLimit: 0.6, status: "over_budget" });
+    expect((server?.payload as { spent: number }).spent).toBeCloseTo(0.8);
+    // Neither tool is near a per-tool limit, because none was configured.
+    expect(recs.some((r) => r.type === "routing" && "perToolLimit" in (r.payload as object))).toBe(
+      false,
+    );
+  });
+
+  it("warns when a server approaches its budget without crossing it", () => {
+    record(store, "read_a", { calls: 40, failRate: 0, durationMs: 50, cost: 0.01 }); // 0.40
+    record(store, "read_b", { calls: 40, failRate: 0, durationMs: 50, cost: 0.01 }); // 0.40
+    router = new Router({ memory: store, budget: { perServerLimit: 1 } });
+    router.routeTool("read_b", "srv");
+
+    const server = store
+      .getTool("read_b", "srv")
+      ?.recommendations.find(
+        (r) =>
+          r.type === "routing" &&
+          (r.payload as { perServerLimit?: number }).perServerLimit === 1,
+      );
+    expect(server?.payload).toMatchObject({ status: "approaching_budget" });
+  });
+
+  it("emits both warnings when a tool and its server are over budget", () => {
+    record(store, "expensive", { calls: 40, failRate: 0, durationMs: 50, cost: 0.1 }); // 4.00
+    record(store, "cheap", { calls: 40, failRate: 0, durationMs: 50, cost: 0.001 }); // 0.04
+    router = new Router({ memory: store, budget: { perToolLimit: 2, perServerLimit: 3 } });
+    router.routeTool("expensive", "srv");
+
+    const recs = store.getTool("expensive", "srv")?.recommendations ?? [];
+    expect(recs.some((r) => "perToolLimit" in (r.payload as object))).toBe(true);
+    expect(recs.some((r) => "perServerLimit" in (r.payload as object))).toBe(true);
+  });
+
+  it("does not apply a server budget to a tool with no server", () => {
+    store.ensureTool("loose");
+    for (let i = 0; i < 40; i++) {
+      store.recordExecution({
+        id: `loose-${i}`,
+        toolName: "loose",
+        timestamp: new Date().toISOString(),
+        durationMs: 50,
+        status: "completed",
+        cost: { amount: 1, currency: "USD" },
+      });
+    }
+    router = new Router({ memory: store, budget: { perServerLimit: 0.5 } });
+    router.routeTool("loose");
+
+    const recs = store.getTool("loose")?.recommendations ?? [];
+    expect(recs.some((r) => "perServerLimit" in (r.payload as object))).toBe(false);
+  });
+
   it("routeAll processes every tool", () => {
     record(store, "a", { calls: 40, failRate: 0, durationMs: 50, cost: 0.0003 });
     record(store, "b", { calls: 40, failRate: 0, durationMs: 900, cost: 0.0021 });
