@@ -4,10 +4,11 @@ This is the canonical, self-contained guide for cutting a release by hand. It
 covers **when to commit, when to push, what to watch out for, and how npm vs
 GitHub versioning work** so you can run a release end-to-end without the agent.
 
-The release is driven by three steps across two scripts. There is **no manual
+Locally, the release is driven by three steps across two scripts. There is **no manual
 `npm publish`**, and **the release script does NOT build** — building is a
 separate, slow step that does not need the npm 2FA OTP, so it is kept out of
-the publish path:
+the publish path. A tag-triggered workflow can perform the upload instead (Flow C),
+using npm trusted publishing rather than a credential:
 
 | Step | Command | What it does |
 | --- | --- | --- |
@@ -117,6 +118,33 @@ registry (#55), so the split flow cannot record a release npm cannot serve.
 pinned by `scripts/lib/release-gate.test.ts` — the decision lives in
 `scripts/lib/release-gate.ts` with the registry checker injected, so removing the refusal
 fails a test instead of publishing a tag nobody can install.
+
+### Flow C: tag-triggered, the workflow publishes (trusted publishing)
+
+Push the tag first; `.github/workflows/release.yml` does the upload through npm's
+trusted publishing (GitHub OIDC — no token, no OTP, nothing to click).
+
+```bash
+pnpm build:publishable                 # verify the build locally first
+pnpm changeset version                 # consume changesets, bump versions
+git add -A && git commit -S -m "release: @adaptivemcp/* vX.Y.Z"
+git tag -m "release: @adaptivemcp/* vX.Y.Z" vX.Y.Z
+git push origin main vX.Y.Z            # the tag starts the publish
+gh run watch                           # optional: follow the workflow
+```
+
+The workflow runs `pnpm build:publishable` and `node scripts/release.ts --no-version` —
+"publish every version that is not on npm yet" — then waits for the registry to serve them.
+Nothing else runs there: every gate stays local (`pnpm ci`).
+
+Per package, npm must trust exactly this workflow (Settings -> Trusted publishing on
+npmjs.com): owner `kemalelmizan`, repository `adaptive-mcp`, workflow `release.yml`, with
+**`npm publish` allowed** (configs created after 2026-09-03 default to stage-only). Each
+published `package.json` carries a matching `repository.url`, and the first publish must
+happen within **2 days** of creating the trust, or it expires.
+
+If the workflow cannot publish (missing trust, npm outage), fall back to Flow A or B from
+this machine; the tag then still records the release.
 
 > Either flow is fine. Flow A is what we used for v0.2.1.
 

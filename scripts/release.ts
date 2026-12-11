@@ -70,6 +70,7 @@ import {
   classifyPublishError,
   nothingToPublish,
   postPublishOutcome,
+  skipsAuthPrecheck,
   parsePackagesArg as validatePackagesArg,
   parseReleaseArgs,
   releasePlan,
@@ -249,8 +250,9 @@ async function main(): Promise<void> {
 
   // Fail once with the real reason. Without this, a shell that is not logged in to npm
   // reports every package as a publish failure, which reads like a network problem or a
-  // timed-out OTP (#84).
-  if (!(await npmAuthUser())) {
+  // timed-out OTP (#84). A trusted-publishing run has no interactive credential to check —
+  // `npm whoami` needs traditional auth and is not an OIDC check — so it skips this.
+  if (!skipsAuthPrecheck(process.env) && !(await npmAuthUser())) {
     console.error(
       "[release] not logged in to npm: run `npm login` (or export NPM_TOKEN) in this shell " +
         "before releasing, otherwise every publish fails with E401.",

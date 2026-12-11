@@ -27,5 +27,10 @@
     "@adaptivemcp/memory": "workspace:^",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kemalelmizan/adaptive-mcp.git",
+    "directory": "packages/approval"
   }
 }

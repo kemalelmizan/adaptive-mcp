@@ -260,13 +260,16 @@ catches formatting regressions without a mass reformat, and it will never fail y
 for drift you did not introduce. The gate compares against `origin/main` by default;
 set `FORMAT_BASE=<ref>` to compare against something else.
 
-**No hosted CI.** GitHub Actions is not used for this repository, so there is no
-workflow to read and no run to wait for: `pnpm ci` (`scripts/ci.sh`) runs the gates on
-this machine — install, lint, `format:check`, typecheck, `docs:check`, `deps:check`, build,
-test, coverage, a release dry-run, and the real-server integration tests. `pnpm ci
+**No hosted gates, one hosted release step.** GitHub Actions runs only
+`.github/workflows/release.yml`, which publishes a pushed `v*` tag through npm
+trusted publishing (GitHub OIDC, no token or OTP); it is not a gate and nothing
+waits on it. `pnpm ci` (`scripts/ci.sh`) runs the gates on this machine — install,
+lint, `format:check`, typecheck, `docs:check`, `deps:check`, build, test,
+coverage, a release dry-run, and the real-server integration tests. `pnpm ci
 --verify` skips the integration half. CI was disabled on this repository for a while
 before the workflow was deleted, which is why local checks are the only evidence a change
-has; treat a green `pnpm ci` as the bar, not an optional extra.
+has; treat a green `pnpm ci` as the bar, not an optional extra. See Flow C in
+`docs/RELEASE.md` for the tag-triggered publish.
 
 ## Long-term research questions
 

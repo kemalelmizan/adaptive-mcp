@@ -74,6 +74,11 @@ node scripts/version-release.ts --skip-verify # tag without the registry check
    is missing. The registry lags a publish by seconds, so this polls instead of
    reading once: a release is recorded only once npm can actually serve it.
 
+A tag-triggered workflow (`.github/workflows/release.yml`) can perform the upload instead,
+through npm trusted publishing: GitHub's OIDC identity is the credential, so no token or OTP
+is involved. It builds and runs `release.ts --no-version`; every gate still runs locally. See
+Flow C in `docs/RELEASE.md`.
+
 It does **not** build: run `pnpm build:publishable` first (a separate, slow step
 that needs no OTP) so `dist/` already exists. It never commits the version bump or
 pushes tags by default. That is left to `scripts/version-release.ts`, which performs the same registry check before it

@@ -1,0 +1,44 @@
+# Publish the unpublished @adaptivemcp/* versions when a release tag is pushed.
+#
+# Owner decision: GitHub Actions is used only for *releasing*. Every gate still runs
+# locally (`pnpm ci`); this workflow builds the publishable packages and lets npm's
+# trusted publishing exchange GitHub's OIDC identity for a short-lived upload credential —
+# no token, no OTP, nothing to click.
+#
+# Prerequisites:
+#   * per package, on npmjs.com -> package -> Settings -> Trusted publishing:
+#       owner kemalelmizan, repository adaptive-mcp, workflow release.yml,
+#       and "npm publish" allowed (configs created after 2026-09-03 default to stage-only);
+#   * every published package.json carries a matching `repository.url`;
+#   * the first publish must happen within 2 days of creating a trusted publisher.
+name: release
+
+"on":
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm exchanges this OIDC token for an upload credential
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: npm CLI with trusted publishing (>= 11.5.1)
+        run: npm install -g npm@12.2.3
+      - run: pnpm install --frozen-lockfile
+      - name: Build the publishable packages
+        run: pnpm build:publishable
+      - name: Publish every version the tag claims
+        run: node scripts/release.ts --no-version

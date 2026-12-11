@@ -32,5 +32,10 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kemalelmizan/adaptive-mcp.git",
+    "directory": "packages/graph-analysis"
   }
 }

@@ -15,6 +15,7 @@ import {
   parsePackagesArg,
   parseReleaseArgs,
   postPublishOutcome,
+  skipsAuthPrecheck,
   releasePlan,
 } from "./release-plan.ts";
 
@@ -273,5 +274,20 @@ describe("after the publish", () => {
       status: "published",
       tagPackages: "@adaptivemcp/spec,@adaptivemcp/memory",
     });
+  });
+});
+
+describe("trusted publishing", () => {
+  it("skips the npm whoami precheck only when GitHub OIDC is available", () => {
+    // `npm whoami` is not a trusted-publishing check; a plain Actions run without
+    // `id-token: write` still has no way to publish, so it keeps the preflight.
+    expect(skipsAuthPrecheck({})).toBe(false);
+    expect(skipsAuthPrecheck({ GITHUB_ACTIONS: "true" })).toBe(false);
+    expect(
+      skipsAuthPrecheck({
+        GITHUB_ACTIONS: "true",
+        ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid/token",
+      }),
+    ).toBe(true);
   });
 });

@@ -204,3 +204,15 @@ export function postPublishOutcome(state: {
     ? { status: "published", tagPackages: state.candidates.join(",") }
     : { status: "published" };
 }
+
+/**
+ * True when this run publishes through GitHub OIDC instead of a stored credential.
+ *
+ * `ACTIONS_ID_TOKEN_REQUEST_URL` exists only when the workflow granted `id-token: write`,
+ * which is exactly the trusted-publishing case. npm's docs are explicit that `npm whoami`
+ * "is not a check of trusted publishing permissions" and still needs traditional auth, so
+ * the preflight would fail a CI run that can publish fine.
+ */
+export function skipsAuthPrecheck(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+}
