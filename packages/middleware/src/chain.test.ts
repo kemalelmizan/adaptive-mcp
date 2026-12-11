@@ -40,6 +40,36 @@ describe("@adaptivemcp/middleware chain", () => {
     expect(order).toEqual(["a:before:in", "b:before:in", "b:after:out", "a:after:out"]);
   });
 
+  it("gives each hook the active call's tool and server", async () => {
+    // The runtime builds one chain with `toolName: ""` and reuses it, so the constructor pair is
+    // not the active one: the contract says `ctx.toolName`/`serverName` mirror the call.
+    const seen: string[] = [];
+    const observer: Middleware = {
+      name: "observer",
+      beforeCall: (_c, ctx) => {
+        seen.push(`before ${ctx.toolName}@${ctx.serverName}`);
+      },
+      afterCall: (_r, _c, ctx) => {
+        seen.push(`after ${ctx.toolName}@${ctx.serverName}`);
+      },
+      onError: (_e, _c, ctx) => {
+        seen.push(`error ${ctx.toolName}@${ctx.serverName}`);
+      },
+    };
+    const chain = new MiddlewareChain({ store, toolName: "" }).use(observer);
+    const call: PlannedCall = { toolName: "read_file", serverName: "fs", input: {} };
+
+    await chain.runBefore(call);
+    await chain.runAfter({ ok: true }, call);
+    await chain.runError(new Error("boom"), {
+      toolName: "write_file",
+      serverName: "fs2",
+      input: {},
+    });
+
+    expect(seen).toEqual(["before read_file@fs", "after read_file@fs", "error write_file@fs2"]);
+  });
+
   it("collects contributeView fragments keyed by name", async () => {
     const chain = makeChain().use({ name: "x", contributeView: () => ({ ok: 1 }) });
     expect(chain.contributeView()).toEqual({ x: { ok: 1 } });

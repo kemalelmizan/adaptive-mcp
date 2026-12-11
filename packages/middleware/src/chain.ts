@@ -43,8 +43,19 @@ export class MiddlewareChain {
     return this.middlewares.map((m) => m.name);
   }
 
-  private ctx(): MiddlewareContext {
-    return { store: this.store, toolName: this.toolName, serverName: this.serverName };
+  /**
+   * The context for a hook. When a call is in hand it is the only source of the active pair:
+   * `AdaptiveRuntime` builds one chain with `toolName: ""` and reuses it for every call, so the
+   * constructor values made `ctx.toolName` empty in `beforeCall`/`afterCall` while the contract
+   * says it mirrors the active call. Passed in rather than stored, so two calls in flight cannot
+   * race on the field.
+   */
+  private ctx(call?: PlannedCall): MiddlewareContext {
+    return {
+      store: this.store,
+      toolName: call ? call.toolName : this.toolName,
+      serverName: call ? call.serverName : this.serverName,
+    };
   }
 
   /** Run every `init` hook (e.g. when the chain is attached to a runtime). */
@@ -56,7 +67,7 @@ export class MiddlewareChain {
 
   /** Run `beforeCall` in registration order. */
   async runBefore(call: PlannedCall): Promise<void> {
-    const ctx = this.ctx();
+    const ctx = this.ctx(call);
     for (const mw of this.middlewares) {
       await mw.beforeCall?.(call, ctx);
     }
@@ -64,7 +75,7 @@ export class MiddlewareChain {
 
   /** Run `afterCall` in reverse registration order. */
   async runAfter(result: CallResult, call: PlannedCall): Promise<void> {
-    const ctx = this.ctx();
+    const ctx = this.ctx(call);
     for (let i = this.middlewares.length - 1; i >= 0; i--) {
       await this.middlewares[i]!.afterCall?.(result, call, ctx);
     }
@@ -72,7 +83,7 @@ export class MiddlewareChain {
 
   /** Run `onError` in reverse registration order. */
   async runError(err: unknown, call: PlannedCall): Promise<void> {
-    const ctx = this.ctx();
+    const ctx = this.ctx(call);
     for (let i = this.middlewares.length - 1; i >= 0; i--) {
       await this.middlewares[i]!.onError?.(err, call, ctx);
     }
