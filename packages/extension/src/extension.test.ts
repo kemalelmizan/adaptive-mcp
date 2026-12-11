@@ -332,6 +332,44 @@ describe("@adaptivemcp/extension", () => {
 
       expect(etagAfter).not.toBe(etagBefore);
     });
+
+    it("counts only an all-completed session as a workflow success", () => {
+      // A session is one execution. `success_rate` used to count any session without a
+      // *failed* node, so a run still in progress (root/child `started`) and one the host
+      // cancelled were both reported as successes.
+      store.recordExecutionNode(
+        node({ id: "done-root", sessionId: "s1", workflowId: "wf1", durationMs: 10 }),
+      );
+      store.recordExecutionNode(
+        node({ id: "done-child", sessionId: "s1", parentId: "done-root", workflowId: "wf1" }),
+      );
+      store.recordExecutionNode(
+        node({ id: "run-root", sessionId: "s2", workflowId: "wf1", status: "started" }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: "run-child",
+          sessionId: "s2",
+          parentId: "run-root",
+          workflowId: "wf1",
+          status: "started",
+        }),
+      );
+      store.recordExecutionNode(
+        node({ id: "cancel-root", sessionId: "s3", workflowId: "wf1", status: "cancelled" }),
+      );
+      store.recordExecutionNode(
+        node({ id: "fail-root", sessionId: "s4", workflowId: "wf1", status: "failed" }),
+      );
+      const controller = new ExtensionController({ memory: store });
+
+      const doc = JSON.parse(
+        controller.workflowGraphResourceText("wf1", "application/json") as string,
+      ) as { total_executions: number; success_rate: number };
+
+      expect(doc.total_executions).toBe(4);
+      expect(doc.success_rate).toBeCloseTo(0.25);
+    });
   });
 
   describe("execution graph pagination (Phase 11.1)", () => {

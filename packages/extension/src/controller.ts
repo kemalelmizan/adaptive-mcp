@@ -348,8 +348,10 @@ export class ExtensionController {
       if (root) {
         totalDuration += root.durationMs ?? 0;
         totalCost += sessionNodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
-        const hasFailure = sessionNodes.some(n => n.status === "failed");
-        if (!hasFailure) successCount++;
+        // A session is one execution, and it succeeded only when every node completed. A run
+        // still in progress (`started`) or one the host cancelled was counted as a success as
+        // long as no node had *failed*.
+        if (sessionNodes.every(n => n.status === "completed")) successCount++;
       }
     }
 

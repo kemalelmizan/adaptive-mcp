@@ -394,8 +394,9 @@ export class GraphAnalyzer {
       if (root) {
         totalDuration += root.durationMs ?? 0;
         totalCost += sessionNodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
-        const hasFailure = sessionNodes.some(n => n.status === "failed");
-        if (!hasFailure) successCount++;
+        // Same rule as the extension's workflow document: a session succeeded only when every
+        // node completed — a run still in progress or one the host cancelled is not a success.
+        if (sessionNodes.every(n => n.status === "completed")) successCount++;
       }
     }
 

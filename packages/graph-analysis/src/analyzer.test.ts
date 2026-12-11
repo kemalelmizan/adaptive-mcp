@@ -221,4 +221,26 @@ describe("@adaptivemcp/graph-analysis GraphAnalyzer", () => {
     // Correct average across s2 (200) and s3 (400); the bug always used s1's duration (100).
     expect(soloB?.avgDurationMs).toBe(300);
   });
+
+  it("counts only an all-completed session as a workflow success", () => {
+    // Same rule as the extension's workflow document: a run still in progress or one the host
+    // cancelled is not a success, even though no node has *failed*.
+    store.recordExecutionNode(node({ id: "done-root", sessionId: "s1", workflowId: "wf1" }));
+    store.recordExecutionNode(
+      node({ id: "done-child", sessionId: "s1", parentId: "done-root", workflowId: "wf1" }),
+    );
+    store.recordExecutionNode(
+      node({ id: "run-root", sessionId: "s2", workflowId: "wf1", status: "started" }),
+    );
+    store.recordExecutionNode(
+      node({ id: "cancel-root", sessionId: "s3", workflowId: "wf1", status: "cancelled" }),
+    );
+    store.recordExecutionNode(
+      node({ id: "fail-root", sessionId: "s4", workflowId: "wf1", status: "failed" }),
+    );
+
+    const stats = analyzer.getWorkflowStats("wf1");
+    expect(stats.totalExecutions).toBe(4);
+    expect(stats.successRate).toBeCloseTo(0.25);
+  });
 });
