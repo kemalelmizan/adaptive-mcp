@@ -648,23 +648,20 @@ export class ExtensionController {
     const metricsByTool: Record<string, Record<string, ToolMetricView>> = {};
 
     for (const store of stores) {
+      // A record's cells belong to the same store as the record. Merging labels across stores
+      // after the record had been de-duplicated paired the winning record's stats with a
+      // discarded store's cells (1 invocation beside a 2-invocation `model=cloud` cell here).
+      const cells = groupMetricCells(store.metricCells?.() ?? []);
       for (const tool of store.allTools()) {
         // The same composite key the metric cells use: a hand-built `${tool}::${server}` is
         // ambiguous (tool "a", server "b::c" and tool "a::b", server "c" both spell
         // "a::b::c"), so one record was silently deduplicated away.
         const key = toolMetricKey(tool.toolName, tool.serverName);
-        if (!seen.has(key)) {
-          seen.add(key);
-          allTools.push(tool);
-        }
-      }
-      // Merge metric cells too (first store wins per label, matching records).
-      const cells = store.metricCells?.() ?? [];
-      for (const [toolKey, metrics] of Object.entries(groupMetricCells(cells))) {
-        const bucket = (metricsByTool[toolKey] ??= {});
-        for (const [label, view] of Object.entries(metrics)) {
-          if (!(label in bucket)) bucket[label] = view;
-        }
+        if (seen.has(key)) continue;
+        seen.add(key);
+        allTools.push(tool);
+        const metrics = cells[key];
+        if (metrics) metricsByTool[key] = metrics;
       }
     }
 

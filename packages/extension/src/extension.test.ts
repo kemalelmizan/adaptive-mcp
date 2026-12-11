@@ -175,6 +175,42 @@ describe("@adaptivemcp/extension", () => {
     expect(view.stats.avg_duration_ms).toBe(100);
   });
 
+  it("takes a duplicated record's metric cells from the store whose record won", () => {
+    // Cells were merged per label across stores after the record itself had been de-duplicated,
+    // so the view could pair store A's stats with store B's model cell.
+    const a = new MemoryStore({ path: ":memory:" });
+    const b = new MemoryStore({ path: ":memory:" });
+    const record = (store: MemoryStore, count: number, model: string): void => {
+      for (let i = 0; i < count; i += 1) {
+        store.recordExecution({
+          id: `${model}-${i}`,
+          toolName: "deploy",
+          serverName: "srv",
+          timestamp: new Date().toISOString(),
+          status: "completed",
+          durationMs: 5,
+          model,
+        });
+      }
+    };
+    try {
+      record(a, 1, "local");
+      record(b, 2, "cloud");
+
+      const doc = ExtensionController.aggregateViews([a, b]);
+      const tool = doc.tools.find((candidate) => candidate.name === "deploy")!;
+
+      expect(tool.stats.invocations).toBe(1);
+      expect(tool.metrics?.all?.invocations).toBe(1);
+      expect(tool.metrics?.["all model=local"]?.invocations).toBe(1);
+      // The discarded store's cells must not be paired with the winning record.
+      expect(tool.metrics?.["all model=cloud"]).toBeUndefined();
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
   it("keeps two (tool, server) pairs whose joined names collide", () => {
     // `${tool}::${server}` is "a::b::c" for both of these, so the second record was silently
     // deduplicated away; the composite key separates the names with a NUL.
