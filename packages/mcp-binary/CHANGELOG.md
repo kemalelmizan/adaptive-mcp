@@ -1,5 +1,11 @@
 # @adaptivemcp/mcp-binary
 
+## 0.2.3
+
+### Patch Changes
+
+- a6e4fb0: Render positional arguments in schema order, and refuse a gap instead of compacting the list: omitting an earlier optional positional used to shift the next value into its slot and run the binary with the wrong argument.
+
 ## 0.2.2
 
 ### Patch Changes
