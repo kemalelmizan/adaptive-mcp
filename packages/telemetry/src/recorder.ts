@@ -30,6 +30,10 @@ export class TelemetryRecorder {
     this.store.record(event);
   }
 
+  /**
+   * Record a call in progress. The event is logged for observability, but durable stats count
+   * outcomes only — a `started` event is not a second invocation.
+   */
   start(ctx: ToolEventContext, extra: Partial<ToolExecutionEvent> = {}): ToolExecutionEvent {
     const event = createToolEvent({ ...this.defaultContext, ...ctx }, "started", extra);
     this.store.record(event);

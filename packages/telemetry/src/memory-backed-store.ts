@@ -16,6 +16,10 @@ export class MemoryBackedTelemetryStore implements TelemetryStore {
 
   record(event: ToolExecutionEvent): void {
     this.events.set(event.id, event);
+    // `started` is a progress marker, not an outcome: folding it into the durable store counted
+    // one call twice (two invocations, and a second attempt for the retry rate) whenever a host
+    // used `TelemetryRecorder.start()` and then `complete()`/`fail()`. It stays in the event log.
+    if (event.status === "started") return;
     this.memory.recordExecution(event);
   }
 

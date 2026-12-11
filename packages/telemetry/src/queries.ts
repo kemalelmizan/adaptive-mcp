@@ -19,10 +19,12 @@ export function computeToolStats(
   serverName?: string,
 ): ToolStats {
   const events = store.byTool(toolName, serverName);
-  const invocations = events.length;
-  const failures = events.filter((e) => e.status === "failed").length;
+  // Outcomes only: a `started` event is recorded for observability but is not a second call.
+  const outcomes = events.filter((e) => e.status !== "started");
+  const invocations = outcomes.length;
+  const failures = outcomes.filter((e) => e.status === "failed").length;
 
-  const durations = events
+  const durations = outcomes
     .map((e) => e.durationMs)
     .filter((d): d is number => typeof d === "number");
   const avgDurationMs =
@@ -30,7 +32,7 @@ export function computeToolStats(
       ? durations.reduce((a, b) => a + b, 0) / durations.length
       : null;
 
-  const totalCost = events.reduce(
+  const totalCost = outcomes.reduce(
     (sum, e) => sum + (e.cost?.amount ?? 0),
     0,
   );
