@@ -1,5 +1,14 @@
 # @adaptivemcp/examples
 
+## 0.0.32
+
+### Patch Changes
+
+- Updated dependencies [e397788]
+  - @adaptivemcp/memory@0.7.4
+  - @adaptivemcp/telemetry@0.1.13
+  - @adaptivemcp/middleware@0.1.6
+
 ## 0.0.31
 
 ### Patch Changes

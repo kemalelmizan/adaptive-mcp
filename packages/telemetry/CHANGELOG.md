@@ -1,5 +1,13 @@
 # @adaptivemcp/telemetry
 
+## 0.1.13
+
+### Patch Changes
+
+- e397788: `stats.lastObservedAt` is monotonic: an out-of-order (replayed) report no longer moves it backwards. `TelemetryRecorder.completeNode`/`failNode` now stamp the observation when the node finishes rather than when it started, so a completed call's freshness no longer lags by its own duration.
+- Updated dependencies [e397788]
+  - @adaptivemcp/memory@0.7.4
+
 ## 0.1.12
 
 ### Patch Changes
