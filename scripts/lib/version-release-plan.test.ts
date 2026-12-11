@@ -92,6 +92,24 @@ describe("version-release's decisions", () => {
     ).toBe("0.10.0");
   });
 
+  it("ranks a prerelease below its release", () => {
+    // String order ranks `1.0.0-rc.1` above `1.0.0` (a hyphen sorts after end-of-string), so
+    // a release cut after an rc would have been tagged with the rc version.
+    const versions: Record<string, string> = {
+      "@adaptivemcp/spec": "1.0.0-rc.1",
+      "@adaptivemcp/memory": "1.0.0",
+    };
+    expect(
+      releaseVersion(["@adaptivemcp/spec", "@adaptivemcp/memory"], (pkg) => versions[pkg]!),
+    ).toBe("1.0.0");
+    // …and rc.2 is higher than rc.1, so ordering is not just "a prerelease loses".
+    expect(
+      releaseVersion(["@adaptivemcp/spec", "@adaptivemcp/memory"], (pkg) =>
+        pkg.endsWith("spec") ? "1.0.0-rc.2" : "1.0.0-rc.1",
+      ),
+    ).toBe("1.0.0-rc.2");
+  });
+
   it("passes --skip-verify to the gate, which says so", async () => {
     // The flag's parse and the gate's message are both pinned elsewhere; this is the join
     // the script performs (parse → `skip:`), so the flag cannot become a no-op.

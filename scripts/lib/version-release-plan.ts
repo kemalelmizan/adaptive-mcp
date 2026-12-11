@@ -7,6 +7,8 @@
  * value a test can check. The script is the only caller.
  */
 
+import { compareVersions } from "./deprecate-plan.ts";
+
 /** The flags `version-release.ts` accepts. */
 export interface VersionReleaseOptions {
   dryRun: boolean;
@@ -82,13 +84,20 @@ export function releaseActions(
   return { commit: write, tag: write, push: write && !options.noPush };
 }
 
-/** Highest semver among `packages`, using the injected reader (the script reads package.json). */
+/**
+ * Highest semver among `packages`, using the injected reader (the script reads package.json).
+ *
+ * Semver order, not string order: `localeCompare(numeric)` gets multi-digit minors right but
+ * ranks `1.0.0-rc.1` *above* `1.0.0` (a hyphen sorts after end-of-string), so a release cut
+ * after an rc would have tagged the rc. `compareVersions` sorts a prerelease below its
+ * release, which is what the tag message should claim.
+ */
 export function releaseVersion(
   packages: readonly string[],
   versionOf: (pkg: string) => string,
 ): string {
   const versions = packages.map(versionOf);
-  return versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] ?? "0.0.0";
+  return versions.sort((a, b) => -compareVersions(a, b))[0] ?? "0.0.0";
 }
 
 /** The three lines that say what the tag will claim. */
