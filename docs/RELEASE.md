@@ -135,7 +135,9 @@ gh run watch                           # optional: follow the workflow
 
 The workflow runs `pnpm build:publishable` and `node scripts/release.ts --no-version` —
 "publish every version that is not on npm yet" — then waits for the registry to serve them.
-Nothing else runs there: every gate stays local (`pnpm ci`).
+Nothing else runs there: every gate stays local (`pnpm ci`). The wait is the local 60s check
+with a raised ceiling (`RELEASE_REGISTRY_TIMEOUT_MS: "300000"`), because npm answers a trusted
+publish with "your package is being processed and may take a few minutes".
 
 **One package at a time.** The tag only decides whether the workflow runs; the versions come
 from the tree. So a single-package release uses the tag `version-release.ts --packages <pkg>`

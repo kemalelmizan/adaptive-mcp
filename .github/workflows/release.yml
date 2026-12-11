@@ -46,4 +46,9 @@ jobs:
       - name: Build the publishable packages
         run: pnpm build:publishable
       - name: Publish every version the tag claims
+        env:
+          # A trusted publish answers "your package is being processed and may take a few
+          # minutes"; the 60s workstation default timed out at 70s on the first run with the
+          # version already live. The check is the same, only the ceiling.
+          RELEASE_REGISTRY_TIMEOUT_MS: "300000"
         run: node scripts/release.ts --no-version

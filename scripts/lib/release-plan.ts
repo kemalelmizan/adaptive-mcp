@@ -216,3 +216,37 @@ export function postPublishOutcome(state: {
 export function skipsAuthPrecheck(env: NodeJS.ProcessEnv): boolean {
   return Boolean(env.ACTIONS_ID_TOKEN_REQUEST_URL);
 }
+
+/**
+ * How long `release.ts` waits for npm to serve a version it just published.
+ *
+ * A workstation default of 60s surfaces a genuinely broken publish quickly. A hosted run is
+ * slower: the first trusted-publishing release reported success with provenance and npm said
+ * "your package is being processed and may take a few minutes", then the 60s check exited 1
+ * at 70s with the version already live. The workflow raises the ceiling through the
+ * environment; the check itself is unchanged, so a package that never appears still fails.
+ */
+export function registryWaitTimeout(env: NodeJS.ProcessEnv): number {
+  const raw = env.RELEASE_REGISTRY_TIMEOUT_MS?.trim();
+  if (!raw) return 60_000;
+  if (!/^[1-9][0-9]*$/.test(raw)) {
+    throw new Error(
+      `[release] RELEASE_REGISTRY_TIMEOUT_MS must be a positive whole number of ` +
+        `milliseconds, got "${raw}"`,
+    );
+  }
+  return Number(raw);
+}
+
+/**
+ * The command that resumes a release that stopped after publishing, whatever authenticated it.
+ *
+ * Under trusted publishing there is no OTP to supply: the workflow is the credential, so the
+ * resume is another run of the same job. Printing `--otp <NEW_CODE>` there sent the operator
+ * looking for a code that does not exist.
+ */
+export function resumeCommand(env: NodeJS.ProcessEnv): string {
+  return skipsAuthPrecheck(env)
+    ? "gh run rerun --failed"
+    : "node scripts/release.ts --continue --otp <NEW_CODE>";
+}

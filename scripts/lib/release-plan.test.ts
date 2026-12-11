@@ -15,6 +15,8 @@ import {
   parsePackagesArg,
   parseReleaseArgs,
   postPublishOutcome,
+  registryWaitTimeout,
+  resumeCommand,
   skipsAuthPrecheck,
   releasePlan,
 } from "./release-plan.ts";
@@ -289,5 +291,33 @@ describe("trusted publishing", () => {
         ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid/token",
       }),
     ).toBe(true);
+  });
+});
+
+describe("registry wait deadline", () => {
+  it("defaults to 60s and honours the environment", () => {
+    // A workstation should fail fast; a hosted run needs a longer ceiling than the registry's
+    // "may take a few minutes".
+    expect(registryWaitTimeout({})).toBe(60_000);
+    expect(registryWaitTimeout({ RELEASE_REGISTRY_TIMEOUT_MS: "" })).toBe(60_000);
+    expect(registryWaitTimeout({ RELEASE_REGISTRY_TIMEOUT_MS: "  " })).toBe(60_000);
+    expect(registryWaitTimeout({ RELEASE_REGISTRY_TIMEOUT_MS: "300000" })).toBe(300_000);
+  });
+
+  it("refuses a value that would otherwise become a silent zero or a NaN deadline", () => {
+    for (const bad of ["0", "-5000", "1.5", "abc", "5_000"]) {
+      expect(() => registryWaitTimeout({ RELEASE_REGISTRY_TIMEOUT_MS: bad })).toThrow(
+        /positive whole number of milliseconds/,
+      );
+    }
+  });
+});
+
+describe("resume hint", () => {
+  it("does not ask for an OTP when the workflow is the credential", () => {
+    expect(resumeCommand({ ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid" })).toBe(
+      "gh run rerun --failed",
+    );
+    expect(resumeCommand({})).toBe("node scripts/release.ts --continue --otp <NEW_CODE>");
   });
 });

@@ -70,6 +70,8 @@ import {
   classifyPublishError,
   nothingToPublish,
   postPublishOutcome,
+  registryWaitTimeout,
+  resumeCommand,
   skipsAuthPrecheck,
   parsePackagesArg as validatePackagesArg,
   parseReleaseArgs,
@@ -248,6 +250,10 @@ async function main(): Promise<void> {
   }
   if (tree.note) console.log(tree.note);
 
+  // Read the deadline before anything is published: a typo in the variable should stop the
+  // run, not surface after npm has accepted a version.
+  const registryTimeoutMs = registryWaitTimeout(process.env);
+
   // Fail once with the real reason. Without this, a shell that is not logged in to npm
   // reports every package as a publish failure, which reads like a network problem or a
   // timed-out OTP (#84). A trusted-publishing run has no interactive credential to check —
@@ -312,7 +318,7 @@ async function main(): Promise<void> {
   if (failed.length > 0) {
     console.error(`[release] FAILED: ${failed.map((f) => `${f.pkg}@${f.version}`).join(", ")}`);
     console.error("[release] not tagging. Fix the cause (e.g. a fresh OTP), then resume with:");
-    console.error("[release]   node scripts/release.ts --continue --otp <NEW_CODE>");
+    console.error(`[release]   ${resumeCommand(process.env)}`);
     process.exit(1);
   }
 
@@ -322,13 +328,13 @@ async function main(): Promise<void> {
   // anyone. v0.6.0 shipped `spec` but not `memory` and was tagged anyway, so the
   // publish loop's own verdict is no longer taken as proof. The registry lags a
   // publish by seconds, hence the poll rather than a single read.
-  const missing = await waitForPublished(candidates);
+  const missing = await waitForPublished(candidates, { timeoutMs: registryTimeoutMs });
   const outcome = postPublishOutcome({ missing: missing.length, tag: TAG, candidates });
   if (outcome.status === "registry-gap") {
     console.error("[release] these versions are still not on the registry:");
     for (const m of missing) console.error(`[release]   ${m.pkg}@${m.version}`);
     console.error("[release] not tagging. Re-check the registry, then resume with:");
-    console.error("[release]   node scripts/release.ts --continue --otp <NEW_CODE>");
+    console.error(`[release]   ${resumeCommand(process.env)}`);
     process.exit(1);
   }
   console.log(`[release] verified ${candidates.length} version(s) on the registry`);
