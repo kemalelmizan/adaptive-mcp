@@ -63,6 +63,27 @@ const DEFAULT_GRAPH_PAGE_SIZE = 50;
  * because `Array.slice(start, start - 1)` counts from the end — the "page" depends on how
  * many nodes exist.
  */
+/** Collapse whitespace so a name cannot end a line inside a diagram label. */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** Mermaid node ids are tokens: anything else would end the id or the statement. */
+function mermaidId(id: string): string {
+  const clean = id.replace(/[^A-Za-z0-9_]/g, "_");
+  return clean.length > 0 ? clean : "_";
+}
+
+/** A Mermaid label is delimiter-sensitive: quote it, and escape the quote. */
+function mermaidLabel(text: string): string {
+  return `"${oneLine(text).replace(/"/g, "#quot;")}"`;
+}
+
+/** A DOT quoted string: escape the backslash, the quote, and a real newline. */
+function dotQuote(text: string): string {
+  return `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, "\\n")}"`;
+}
+
 function pageSizeFrom(raw: number | undefined): number {
   const size = raw ?? DEFAULT_GRAPH_PAGE_SIZE;
   if (!Number.isInteger(size) || size < 1) {
@@ -172,7 +193,10 @@ export class ExtensionController {
       getRootNodes?: (sessionId: string) => ExecutionNode[];
     };
 
-    const allNodes = graphStore.getNodesBySession && graphStore.getRootNodes ? graphStore.getNodesBySession(sessionId) : [];
+    const allNodes =
+      graphStore.getNodesBySession && graphStore.getRootNodes
+        ? graphStore.getNodesBySession(sessionId)
+        : [];
 
     const pageSize = pageSizeFrom(pagination.pageSize);
     let startIndex = 0;
@@ -186,7 +210,9 @@ export class ExtensionController {
 
     const doc = buildExecutionGraph(pageNodes, { version: SPEC_VERSION, sessionId, nextCursor });
     // Edges reflect the full graph, not just this page (see docstring above).
-    doc.edges = allNodes.flatMap((n) => n.childrenIds.map((childId) => ({ from: n.id, to: childId })));
+    doc.edges = allNodes.flatMap((n) =>
+      n.childrenIds.map((childId) => ({ from: n.id, to: childId })),
+    );
 
     doc.etag = computeEtag({
       version: doc.version,
@@ -212,7 +238,7 @@ export class ExtensionController {
       getNodesBySession?: (sessionId: string) => ExecutionNode[];
       getRootNodes?: (sessionId: string) => ExecutionNode[];
     };
-    
+
     if (!graphStore.getNodesBySession || !graphStore.getRootNodes) {
       return "graph TD\n  A[Graph tracking not enabled]";
     }
@@ -224,17 +250,23 @@ export class ExtensionController {
 
     let mermaid = "graph TD\n";
 
-    // Add nodes
+    // Add nodes. A tool name is not Mermaid syntax: quoting the label and escaping the quote
+    // keeps `]`/`"`/a newline from ending the statement (or opening a `subgraph`).
     for (const node of nodes) {
       const label = `${node.toolName}\\n${node.durationMs ?? 0}ms`;
-      const status = node.status === "failed" ? ":::failed" : node.status === "completed" ? ":::completed" : ":::running";
-      mermaid += `  ${node.id.replace(/-/g, "_")}[${label}]${status}\n`;
+      const status =
+        node.status === "failed"
+          ? ":::failed"
+          : node.status === "completed"
+            ? ":::completed"
+            : ":::running";
+      mermaid += `  ${mermaidId(node.id)}[${mermaidLabel(label)}]${status}\n`;
     }
 
     // Add edges
     for (const node of nodes) {
       for (const childId of node.childrenIds) {
-        mermaid += `  ${node.id.replace(/-/g, "_")} --> ${childId.replace(/-/g, "_")}\n`;
+        mermaid += `  ${mermaidId(node.id)} --> ${mermaidId(childId)}\n`;
       }
     }
 
@@ -286,14 +318,16 @@ export class ExtensionController {
     let dot = "digraph execution_graph {\n  rankdir=TB;\n";
 
     for (const node of nodes) {
-      const label = `${node.toolName}\\n${node.durationMs ?? 0}ms`;
+      // A real newline, escaped by `dotQuote`: the label's own line break and any newline in a
+      // tool name become the same DOT escape, so a quote/backslash cannot end the string.
+      const label = `${oneLine(node.toolName)}\n${node.durationMs ?? 0}ms`;
       const { fill, stroke } = colorFor(node.status);
-      dot += `  "${node.id}" [label="${label}", style=filled, fillcolor="${fill}", color="${stroke}"];\n`;
+      dot += `  ${dotQuote(node.id)} [label=${dotQuote(label)}, style=filled, fillcolor="${fill}", color="${stroke}"];\n`;
     }
 
     for (const node of nodes) {
       for (const childId of node.childrenIds) {
-        dot += `  "${node.id}" -> "${childId}";\n`;
+        dot += `  ${dotQuote(node.id)} -> ${dotQuote(childId)};\n`;
       }
     }
 
@@ -344,14 +378,14 @@ export class ExtensionController {
     let successCount = 0;
 
     for (const [, sessionNodes] of sessions) {
-      const root = sessionNodes.find(n => !n.parentId);
+      const root = sessionNodes.find((n) => !n.parentId);
       if (root) {
         totalDuration += root.durationMs ?? 0;
         totalCost += sessionNodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
         // A session is one execution, and it succeeded only when every node completed. A run
         // still in progress (`started`) or one the host cancelled was counted as a success as
         // long as no node had *failed*.
-        if (sessionNodes.every(n => n.status === "completed")) successCount++;
+        if (sessionNodes.every((n) => n.status === "completed")) successCount++;
       }
     }
 
@@ -413,15 +447,20 @@ export class ExtensionController {
       getRootNodes?: (sessionId: string) => ExecutionNode[];
     };
 
-    const nodes = graphStore.getNodesBySession && graphStore.getRootNodes ? graphStore.getNodesBySession(sessionId) : [];
+    const nodes =
+      graphStore.getNodesBySession && graphStore.getRootNodes
+        ? graphStore.getNodesBySession(sessionId)
+        : [];
 
     const workflow_id = nodes[0]?.workflowId ?? "unknown";
     const total_duration_ms = nodes.reduce((sum, n) => sum + (n.durationMs ?? 0), 0);
     const total_cost = nodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
-    const failed_nodes = nodes.filter(n => n.status === "failed").length;
-    const max_fan_out = nodes.length > 0 ? Math.max(...nodes.map(n => n.childrenIds.length)) : 0;
-    const parallelizable_nodes = nodes.filter(n => n.childrenIds.length > 1).map(n => n.toolName);
-    const critical_path = this.getCriticalPath(nodes).map(n => n.toolName);
+    const failed_nodes = nodes.filter((n) => n.status === "failed").length;
+    const max_fan_out = nodes.length > 0 ? Math.max(...nodes.map((n) => n.childrenIds.length)) : 0;
+    const parallelizable_nodes = nodes
+      .filter((n) => n.childrenIds.length > 1)
+      .map((n) => n.toolName);
+    const critical_path = this.getCriticalPath(nodes).map((n) => n.toolName);
 
     return {
       version: SPEC_VERSION,
@@ -452,10 +491,10 @@ export class ExtensionController {
 
   private getCriticalPath(nodes: ExecutionNode[]): ExecutionNode[] {
     if (nodes.length === 0) return [];
-    
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
-    const roots = nodes.filter(n => !n.parentId);
-    
+
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const roots = nodes.filter((n) => !n.parentId);
+
     let maxDuration = 0;
     let criticalPath: ExecutionNode[] = [];
 
@@ -510,7 +549,10 @@ export class ExtensionController {
           duration_ms: { type: "number", minimum: 0 },
           cost: { type: "number", minimum: 0 },
           timestamp: { type: "string", format: "date-time" },
-          client_id: { type: "string", description: "Optional caller identifier for per-client aggregation." },
+          client_id: {
+            type: "string",
+            description: "Optional caller identifier for per-client aggregation.",
+          },
         },
         required: ["tool", "status", "timestamp"],
       },
@@ -543,7 +585,9 @@ export class ExtensionController {
       return { accepted: false, reason: "server does not persist observations" };
     }
     const durationMs =
-      typeof input.duration_ms === "number" && Number.isFinite(input.duration_ms) && input.duration_ms >= 0
+      typeof input.duration_ms === "number" &&
+      Number.isFinite(input.duration_ms) &&
+      input.duration_ms >= 0
         ? input.duration_ms
         : undefined;
     const cost =
@@ -581,7 +625,7 @@ export class ExtensionController {
   /**
    * Aggregate tools-metadata views from multiple stores (multi-server aggregation).
    * This merges views from multiple stores, preserving the (toolName, serverName) composite key.
-   * 
+   *
    * @param stores Array of stores to aggregate
    * @returns Aggregated ToolsMetadataDocument
    */
@@ -592,7 +636,7 @@ export class ExtensionController {
 
     for (const store of stores) {
       for (const tool of store.allTools()) {
-        const key = `${tool.toolName}::${tool.serverName ?? ''}`;
+        const key = `${tool.toolName}::${tool.serverName ?? ""}`;
         if (!seen.has(key)) {
           seen.add(key);
           allTools.push(tool);

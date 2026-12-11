@@ -563,6 +563,35 @@ describe("@adaptivemcp/extension", () => {
       expect(dot.trim().endsWith("}")).toBe(true);
     });
 
+    it("escapes a tool name and id in both diagram exports", () => {
+      // A tool name is not diagram syntax: `"`/`]`/a newline used to close the label early and
+      // put `subgraph evil` on its own line in Mermaid, and break the DOT attribute list.
+      store.recordExecutionNode(
+        node({
+          id: 'a"b',
+          toolName: 'say "hi"]\nsubgraph evil\\ok',
+          durationMs: 5,
+          childrenIds: ["c-1"],
+        }),
+      );
+      store.recordExecutionNode(node({ id: "c-1", parentId: 'a"b', status: "failed" }));
+      const controller = new ExtensionController({ memory: store });
+
+      const mermaid = controller.executionGraphMermaidResourceText("s1");
+      expect(mermaid.split("\n").some((line) => line.trimStart().startsWith("subgraph evil"))).toBe(
+        false,
+      );
+      expect(mermaid).toContain("say #quot;hi#quot;");
+      expect(mermaid).toContain("a_b --> c_1");
+
+      const dot = controller.executionGraphDotResourceText("s1");
+      expect(dot).toContain('"a\\"b" [label=');
+      expect(dot).toContain('label="say \\"hi\\"] subgraph evil\\\\ok\\n5ms"');
+      expect(dot.split("\n").some((line) => line.trimStart().startsWith("subgraph evil"))).toBe(
+        false,
+      );
+    });
+
     it("exposes the /dot resource URI alongside the /mermaid one", () => {
       const controller = new ExtensionController({ memory: store });
       expect(controller.executionGraphDotResourceUri("s1")).toBe(
