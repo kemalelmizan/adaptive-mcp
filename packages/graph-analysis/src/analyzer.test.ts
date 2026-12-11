@@ -422,6 +422,73 @@ describe("@adaptivemcp/graph-analysis GraphAnalyzer", () => {
     });
   });
 
+  describe("detectAnomalies", () => {
+    it("compares a node against its own server's tool record", () => {
+      // Two servers expose `search`: A averages 100 ms, B averages 5000 ms and was recorded
+      // last. The name-only lookup returned B for both nodes, so A's 10x node was not a spike
+      // and B's below-average node would have been one.
+      const executions = (server: string, durationMs: number): void => {
+        for (let i = 0; i < 10; i += 1) {
+          store.recordExecution({
+            id: `${server}-${i}`,
+            toolName: "search",
+            serverName: server,
+            timestamp: new Date().toISOString(),
+            status: "completed",
+            durationMs,
+          });
+        }
+      };
+      executions("A", 100);
+      executions("B", 5000);
+      store.recordExecutionNode(
+        node({
+          id: "a-slow",
+          toolName: "search",
+          serverName: "A",
+          sessionId: "anom",
+          durationMs: 1000,
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: "b-normal",
+          toolName: "search",
+          serverName: "B",
+          sessionId: "anom",
+          durationMs: 1500,
+        }),
+      );
+
+      const anomalies = analyzer.detectAnomalies("anom");
+      expect(anomalies.map((anomaly) => [anomaly.node.id, anomaly.type])).toEqual([
+        ["a-slow", "duration_spike"],
+      ]);
+      expect(anomalies[0]?.description).toContain("10.0x longer than average (1000ms vs 100ms)");
+    });
+
+    it("keeps the name-only lookup for a node that names no server", () => {
+      // A legacy graph node has no serverName; the ambiguous lookup is all there is, and it must
+      // still find the record the telemetry wrote.
+      for (let i = 0; i < 10; i += 1) {
+        store.recordExecution({
+          id: `legacy-${i}`,
+          toolName: "legacy_tool",
+          serverName: "srv",
+          timestamp: new Date().toISOString(),
+          status: "completed",
+          durationMs: 100,
+        });
+      }
+      store.recordExecutionNode(
+        node({ id: "legacy-slow", toolName: "legacy_tool", sessionId: "legacy", durationMs: 1000 }),
+      );
+
+      const anomalies = analyzer.detectAnomalies("legacy");
+      expect(anomalies.map((anomaly) => anomaly.node.id)).toEqual(["legacy-slow"]);
+    });
+  });
+
   it("detectCommonPatterns attributes duration/success to the right session per pattern, not always the first", () => {
     // s1 (inserted first) runs a different, single-occurrence pattern.
     store.recordExecutionNode(

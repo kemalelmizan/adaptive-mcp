@@ -14,6 +14,19 @@ import type {
 } from "@adaptivemcp/spec";
 
 /**
+ * The tool record a node was actually measured against.
+ *
+ * Stats are kept per (tool, server), and the node names its server. The name-only lookup returns
+ * whichever record was updated last, so two servers exposing the same tool were compared against
+ * each other: a 1000 ms node of a 100 ms tool was measured against another server's 5000 ms
+ * average (the spike was missed) and a 1500 ms node of the 5000 ms tool against the 100 ms one (a
+ * spurious 15x). A node without a server (a legacy graph) keeps the old resolution.
+ */
+function perServerTool(memory: MemoryStore, node: ExecutionNode) {
+  return memory.getTool(node.toolName, node.serverName);
+}
+
+/**
  * Analyzes execution graphs to derive insights about workflow performance,
  * bottlenecks, failure patterns, and costs.
  */
@@ -131,8 +144,10 @@ export class GraphAnalyzer {
         reason = "fan_out";
       }
 
-      // Failure rate impact
-      const toolRecord = this.memory.getTool(node.toolName);
+      // Failure rate impact. The node names its server and the stats are kept per
+      // (tool, server), so the name-only lookup (the most recently updated record) judged a node
+      // against another server's failure rate.
+      const toolRecord = perServerTool(this.memory, node);
       if (toolRecord && toolRecord.stats.failureRate > 0.1) {
         impactScore += toolRecord.stats.failureRate * 1000;
         reason = "failure_rate";
@@ -597,7 +612,7 @@ export class GraphAnalyzer {
     const anomalies: Array<{ type: string; node: ExecutionNode; description: string }> = [];
 
     for (const node of nodes) {
-      const toolRecord = this.memory.getTool(node.toolName);
+      const toolRecord = perServerTool(this.memory, node);
       if (!toolRecord || toolRecord.stats.invocations < 10) continue;
 
       // Duration anomaly
