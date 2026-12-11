@@ -218,6 +218,36 @@ describe("@adaptivemcp/memory", () => {
     expect(stats?.totalCost).toBeCloseTo(0.02);
   });
 
+  it("averages duration over timed observations, not every invocation", () => {
+    // A server-side report may omit `duration_ms` (`reportObservation` accepts it as
+    // optional). Folding that as a zero-duration call diluted the learned latency: one
+    // untimed call between two 1000 ms calls reported 666 ms.
+    store.ensureTool("deploy_service", "srv");
+    const base = {
+      toolName: "deploy_service",
+      serverName: "srv",
+      timestamp: new Date().toISOString(),
+    } as const;
+    store.recordExecution({ ...base, id: "t1", status: "completed" });
+    store.recordExecution({ ...base, id: "t2", status: "completed", durationMs: 1000 });
+    store.recordExecution({ ...base, id: "t3", status: "completed", durationMs: 1000 });
+
+    const stats = store.getTool("deploy_service", "srv")?.stats;
+    expect(stats?.invocations).toBe(3);
+    expect(stats?.durationCount).toBe(2);
+    expect(stats?.avgDurationMs).toBe(1000);
+
+    // An untimed call still counts as an invocation but leaves the average alone.
+    store.recordExecution({ ...base, id: "t4", status: "failed" });
+    expect(store.getTool("deploy_service", "srv")?.stats.avgDurationMs).toBe(1000);
+
+    // A new measurement moves it over the timed calls only.
+    store.recordExecution({ ...base, id: "t5", status: "completed", durationMs: 300 });
+    const after = store.getTool("deploy_service", "srv")?.stats;
+    expect(after?.durationCount).toBe(3);
+    expect(after?.avgDurationMs).toBeCloseTo((1000 + 1000 + 300) / 3);
+  });
+
   it("getWorkflowIds returns every distinct workflow id, excluding nulls", () => {
     store.recordExecutionNode(makeNode({ id: "a", workflowId: "wf1" }));
     store.recordExecutionNode(makeNode({ id: "b", workflowId: "wf1" }));

@@ -1183,6 +1183,7 @@ function emptyStats(): ToolStats {
     failures: 0,
     failureRate: 0,
     avgDurationMs: null,
+    durationCount: 0,
     totalCost: 0,
     lastObservedAt: null,
     avgOutputTokens: undefined,
@@ -1192,11 +1193,18 @@ function emptyStats(): ToolStats {
 function foldEvent(stats: ToolStats, event: ToolExecutionEvent): ToolStats {
   const invocations = stats.invocations + 1;
   const failures = stats.failures + (event.status === "failed" ? 1 : 0);
-  const durations = event.durationMs != null ? [event.durationMs] : [];
   const prevAvg = stats.avgDurationMs ?? 0;
+  // The mean is over observations that *carry* a duration, not over every invocation.
+  // Dividing by `invocations` diluted it whenever a report omitted `duration_ms` (the
+  // server-side report accepts it as optional): one untimed call between two 1000 ms calls
+  // learned 666 ms. A legacy record has no `durationCount`; the old formula implied one
+  // duration per invocation, so its written average stays continuous.
+  const previousTimed =
+    stats.avgDurationMs == null ? 0 : (stats.durationCount ?? stats.invocations);
+  const durationCount = event.durationMs != null ? previousTimed + 1 : previousTimed;
   const avgDurationMs =
-    durations.length > 0
-      ? (prevAvg * (invocations - 1) + durations[0]!) / invocations
+    event.durationMs != null
+      ? (prevAvg * previousTimed + event.durationMs) / durationCount
       : stats.avgDurationMs;
   const totalCost = stats.totalCost + (event.cost?.amount ?? 0);
 
@@ -1210,6 +1218,7 @@ function foldEvent(stats: ToolStats, event: ToolExecutionEvent): ToolStats {
     failures,
     failureRate: failures / invocations,
     avgDurationMs,
+    durationCount,
     totalCost,
     lastObservedAt: event.timestamp,
     avgOutputTokens,

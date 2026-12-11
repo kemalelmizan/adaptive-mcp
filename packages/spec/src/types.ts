@@ -275,6 +275,11 @@ export interface ToolStats {
   failures: number;
   failureRate: number;
   avgDurationMs: number | null;
+  /**
+   * How many of `invocations` carried a duration — the divisor `avgDurationMs` is built
+   * from. Optional for records written before it existed.
+   */
+  durationCount?: number;
   totalCost: number;
   lastObservedAt: string | null;
   /** Average output tokens per invocation (for context cost tracking) */
