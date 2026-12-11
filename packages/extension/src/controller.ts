@@ -5,6 +5,7 @@ import type { Annotation, Store, ExecutionNode, ToolRecord } from "@adaptivemcp/
 import {
   renderToolsMetadata,
   groupMetricCells,
+  toolMetricKey,
   toDocument,
   toYaml,
   computeEtag,
@@ -648,7 +649,10 @@ export class ExtensionController {
 
     for (const store of stores) {
       for (const tool of store.allTools()) {
-        const key = `${tool.toolName}::${tool.serverName ?? ""}`;
+        // The same composite key the metric cells use: a hand-built `${tool}::${server}` is
+        // ambiguous (tool "a", server "b::c" and tool "a::b", server "c" both spell
+        // "a::b::c"), so one record was silently deduplicated away.
+        const key = toolMetricKey(tool.toolName, tool.serverName);
         if (!seen.has(key)) {
           seen.add(key);
           allTools.push(tool);

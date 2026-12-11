@@ -175,6 +175,26 @@ describe("@adaptivemcp/extension", () => {
     expect(view.stats.avg_duration_ms).toBe(100);
   });
 
+  it("keeps two (tool, server) pairs whose joined names collide", () => {
+    // `${tool}::${server}` is "a::b::c" for both of these, so the second record was silently
+    // deduplicated away; the composite key separates the names with a NUL.
+    const a = new MemoryStore({ path: ":memory:" });
+    const b = new MemoryStore({ path: ":memory:" });
+    try {
+      a.setAnnotation({ toolName: "a", serverName: "b::c", owner: "first" });
+      b.setAnnotation({ toolName: "a::b", serverName: "c", owner: "second" });
+
+      const doc = ExtensionController.aggregateViews([a, b]);
+      expect(doc.tools.map((tool) => `${tool.name}@${tool.server}`).sort()).toEqual([
+        "a::b@c",
+        "a@b::c",
+      ]);
+    } finally {
+      a.close();
+      b.close();
+    }
+  });
+
   it("renderToolsMetadata wraps tools with version + timestamp", () => {
     store.ensureTool("search_customer", "crm");
     const doc = renderToolsMetadata(store.allTools(), SPEC_VERSION);
