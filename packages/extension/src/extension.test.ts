@@ -659,6 +659,52 @@ describe("@adaptivemcp/extension", () => {
     });
   });
 
+  it("builds every graph document from a store that cannot list root nodes", () => {
+    // The documents need `getNodesBySession` only (roots come from `parentId`), but the
+    // capability check also required `getRootNodes` — so a store that could answer the query
+    // returned an empty insights document and the "tracking not enabled" placeholders.
+    store.recordExecutionNode(
+      node({
+        id: "g-root",
+        sessionId: "g1",
+        toolName: "root",
+        durationMs: 10,
+        childrenIds: ["g-child"],
+      }),
+    );
+    store.recordExecutionNode(
+      node({
+        id: "g-child",
+        sessionId: "g1",
+        parentId: "g-root",
+        toolName: "child",
+        durationMs: 5,
+      }),
+    );
+    const withoutRoots = new Proxy(store, {
+      get(target, property, receiver) {
+        if (property === "getRootNodes") return undefined;
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as unknown as MemoryStore;
+    const controller = new ExtensionController({ memory: withoutRoots });
+
+    const insights = JSON.parse(
+      controller.graphInsightsResourceText("g1", "application/json") as string,
+    ) as { total_nodes: number };
+    expect(insights.total_nodes).toBe(2);
+
+    const graph = JSON.parse(
+      controller.executionGraphResourceText("g1", "application/json") as string,
+    ) as { nodes: Array<{ id: string }> };
+    expect(graph.nodes.map((entry) => entry.id)).toEqual(["g-root", "g-child"]);
+
+    // Mermaid ids are tokens (`-` becomes `_`); DOT keeps the id in a quoted string.
+    expect(controller.executionGraphMermaidResourceText("g1")).toContain("g_child");
+    expect(controller.executionGraphDotResourceText("g1")).toContain('"g-child"');
+  });
+
   describe("execution graph DOT export (Phase 12.2)", () => {
     it("returns a minimal placeholder digraph when graph tracking is not enabled", () => {
       const controller = new ExtensionController({ memory: {} as never });

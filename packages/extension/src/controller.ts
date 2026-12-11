@@ -191,13 +191,11 @@ export class ExtensionController {
   ): ExecutionGraphDocument {
     const graphStore = this.memory as Store & {
       getNodesBySession?: (sessionId: string) => ExecutionNode[];
-      getRootNodes?: (sessionId: string) => ExecutionNode[];
     };
 
-    const allNodes =
-      graphStore.getNodesBySession && graphStore.getRootNodes
-        ? graphStore.getNodesBySession(sessionId)
-        : [];
+    // `getRootNodes` is not used here (the roots come from `parentId`): requiring it emptied the
+    // document for a store that can answer the query this document is built from.
+    const allNodes = graphStore.getNodesBySession ? graphStore.getNodesBySession(sessionId) : [];
 
     const pageSize = pageSizeFrom(pagination.pageSize);
     let startIndex = 0;
@@ -237,10 +235,9 @@ export class ExtensionController {
   executionGraphMermaidResourceText(sessionId: string): string {
     const graphStore = this.memory as Store & {
       getNodesBySession?: (sessionId: string) => ExecutionNode[];
-      getRootNodes?: (sessionId: string) => ExecutionNode[];
     };
 
-    if (!graphStore.getNodesBySession || !graphStore.getRootNodes) {
+    if (!graphStore.getNodesBySession) {
       return "graph TD\n  A[Graph tracking not enabled]";
     }
 
@@ -302,10 +299,9 @@ export class ExtensionController {
   executionGraphDotResourceText(sessionId: string): string {
     const graphStore = this.memory as Store & {
       getNodesBySession?: (sessionId: string) => ExecutionNode[];
-      getRootNodes?: (sessionId: string) => ExecutionNode[];
     };
 
-    if (!graphStore.getNodesBySession || !graphStore.getRootNodes) {
+    if (!graphStore.getNodesBySession) {
       return 'digraph execution_graph {\n  "not_enabled" [label="Graph tracking not enabled"];\n}\n';
     }
 
@@ -452,13 +448,9 @@ export class ExtensionController {
     // This would use GraphAnalyzer - for now return basic info
     const graphStore = this.memory as Store & {
       getNodesBySession?: (sessionId: string) => ExecutionNode[];
-      getRootNodes?: (sessionId: string) => ExecutionNode[];
     };
 
-    const nodes =
-      graphStore.getNodesBySession && graphStore.getRootNodes
-        ? graphStore.getNodesBySession(sessionId)
-        : [];
+    const nodes = graphStore.getNodesBySession ? graphStore.getNodesBySession(sessionId) : [];
 
     const workflow_id = nodes[0]?.workflowId ?? "unknown";
     const total_duration_ms = nodes.reduce((sum, n) => sum + (n.durationMs ?? 0), 0);
