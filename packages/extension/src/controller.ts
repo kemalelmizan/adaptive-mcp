@@ -260,7 +260,9 @@ export class ExtensionController {
           ? ":::failed"
           : node.status === "completed"
             ? ":::completed"
-            : ":::running";
+            : node.status === "cancelled"
+              ? ":::cancelled"
+              : ":::running";
       mermaid += `  ${mermaidId(node.id)}[${mermaidLabel(label)}]${status}\n`;
     }
 
@@ -275,6 +277,9 @@ export class ExtensionController {
     mermaid += "  classDef failed fill:#ffcccc,stroke:#ff0000;\n";
     mermaid += "  classDef completed fill:#ccffcc,stroke:#00ff00;\n";
     mermaid += "  classDef running fill:#ffffcc,stroke:#ffaa00;\n";
+    // A cancelled run finished by decision: it was drawn as `running` (yellow), i.e. still in
+    // flight, because only failed/completed were distinguished.
+    mermaid += "  classDef cancelled fill:#e5e7eb,stroke:#6b7280;\n";
 
     return mermaid;
   }
@@ -314,7 +319,9 @@ export class ExtensionController {
         ? { fill: "#ffcccc", stroke: "#ff0000" }
         : status === "completed"
           ? { fill: "#ccffcc", stroke: "#00ff00" }
-          : { fill: "#ffffcc", stroke: "#ffaa00" };
+          : status === "cancelled"
+            ? { fill: "#e5e7eb", stroke: "#6b7280" }
+            : { fill: "#ffffcc", stroke: "#ffaa00" };
 
     let dot = "digraph execution_graph {\n  rankdir=TB;\n";
 

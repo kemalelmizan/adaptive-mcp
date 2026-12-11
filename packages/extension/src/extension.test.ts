@@ -707,6 +707,27 @@ describe("@adaptivemcp/extension", () => {
       expect(dot.trim().endsWith("}")).toBe(true);
     });
 
+    it("styles a cancelled node as finished, not as still running", () => {
+      // Only failed/completed were distinguished, so a cancelled run (finished by decision) was
+      // drawn in the same yellow as a node that is still in flight.
+      store.recordExecutionNode(node({ id: "c1", status: "cancelled" }));
+      store.recordExecutionNode(node({ id: "r1", status: "started" }));
+      const controller = new ExtensionController({ memory: store });
+
+      const mermaid = controller.executionGraphMermaidResourceText("s1");
+      expect(mermaid).toContain('c1["tool\\n0ms"]:::cancelled');
+      expect(mermaid).toContain("classDef cancelled fill:#e5e7eb,stroke:#6b7280;");
+      expect(mermaid).toContain('r1["tool\\n0ms"]:::running');
+
+      const dot = controller.executionGraphDotResourceText("s1");
+      expect(dot).toContain(
+        '"c1" [label="tool\\n0ms", style=filled, fillcolor="#e5e7eb", color="#6b7280"];',
+      );
+      expect(dot).toContain(
+        '"r1" [label="tool\\n0ms", style=filled, fillcolor="#ffffcc", color="#ffaa00"];',
+      );
+    });
+
     it("escapes a tool name and id in both diagram exports", () => {
       // A tool name is not diagram syntax: `"`/`]`/a newline used to close the label early and
       // put `subgraph evil` on its own line in Mermaid, and break the DOT attribute list.
