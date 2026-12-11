@@ -45,6 +45,19 @@ describe("@adaptivemcp/graph-analysis GraphAnalyzer", () => {
     expect(result).toEqual({ path: [], totalDurationMs: 0 });
   });
 
+  it("returns a path for a cyclic graph instead of overflowing the stack", () => {
+    // Corrupt input, but a library must not take the host down: a <-> b never reaches a leaf,
+    // and the unguarded walk recursed until "Maximum call stack size exceeded".
+    store.recordExecutionNode(node({ id: "a", durationMs: 100, childrenIds: ["b"] }));
+    store.recordExecutionNode(node({ id: "b", durationMs: 50, childrenIds: ["a"] }));
+
+    const result = analyzer.getCriticalPath("s1");
+
+    // The walk ends at the node already on its path, so the cycle is walked once.
+    expect(result.path.map((n) => n.id)).toEqual(["a", "b"]);
+    expect(result.totalDurationMs).toBe(150);
+  });
+
   it("computes bottlenecks along the critical path", () => {
     seedChain();
     const bottlenecks = analyzer.getBottlenecks("s1");

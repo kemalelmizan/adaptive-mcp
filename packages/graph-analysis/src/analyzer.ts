@@ -54,7 +54,15 @@ export class GraphAnalyzer {
     let maxDuration = 0;
     let criticalPath: ExecutionNode[] = [];
 
-    function dfs(nodeId: string, currentPath: ExecutionNode[], currentDuration: number) {
+    // A cycle is corrupt input, not a graph: without `onPath` the walk never reaches a leaf and
+    // the process dies with "Maximum call stack size exceeded" instead of returning a path.
+    function dfs(
+      nodeId: string,
+      currentPath: ExecutionNode[],
+      currentDuration: number,
+      onPath: Set<string>,
+    ) {
+      if (onPath.has(nodeId)) return;
       const node = nodeMap.get(nodeId);
       if (!node) return;
 
@@ -62,22 +70,27 @@ export class GraphAnalyzer {
       const nodeDuration = node.durationMs ?? 0;
       const newDuration = currentDuration + nodeDuration;
 
-      const children = childrenMap.get(nodeId) ?? [];
+      onPath.add(nodeId);
+      // A child already on this path is not walked again; a node whose every child was skipped
+      // ends the walkable path, which is what a leaf is to the longest-path search.
+      const children = (childrenMap.get(nodeId) ?? []).filter(
+        (childId) => !onPath.has(childId),
+      );
       if (children.length === 0) {
-        // Leaf node
         if (newDuration > maxDuration) {
           maxDuration = newDuration;
           criticalPath = newPath;
         }
       } else {
         for (const childId of children) {
-          dfs(childId, newPath, newDuration);
+          dfs(childId, newPath, newDuration, onPath);
         }
       }
+      onPath.delete(nodeId);
     }
 
     for (const root of roots) {
-      dfs(root.id, [], 0);
+      dfs(root.id, [], 0, new Set());
     }
 
     return { path: criticalPath, totalDurationMs: maxDuration };

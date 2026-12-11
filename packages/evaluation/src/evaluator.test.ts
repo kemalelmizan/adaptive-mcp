@@ -191,6 +191,40 @@ describe("@adaptivemcp/evaluation", () => {
       expect(stored.some((i) => i.key === "workflow_common_pattern")).toBe(true);
     });
 
+    it("evaluates a cyclic workflow graph without overflowing the stack", () => {
+      // Same corrupt input as the analyzer's test: evaluateWorkflow computes its own critical
+      // path, and that walk crashed the process on a cycle too.
+      store.recordExecutionNode(
+        node({
+          id: "s1-a",
+          toolName: "tool_a",
+          sessionId: "s1",
+          workflowId: "wf1",
+          durationMs: 1500,
+          childrenIds: ["s1-b"],
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: "s1-b",
+          toolName: "tool_b",
+          sessionId: "s1",
+          workflowId: "wf1",
+          durationMs: 50,
+          childrenIds: ["s1-a"],
+        }),
+      );
+
+      const insights = evaluator.evaluateWorkflow("s1");
+
+      expect(insights.some((i) => i.key === "workflow_duration_ms")).toBe(true);
+      // The path is still computed — the cycle is walked once, ending at `tool_b` — so the
+      // 1.5s node is reported as the bottleneck. Without the guard the walk found no leaf and
+      // produced no path at all (or crashed).
+      const bottleneck = insights.find((i) => i.key === "critical_path_bottleneck");
+      expect(bottleneck?.value).toBe("tool_a");
+    });
+
     it("does not learn a cross-session pattern below the occurrence threshold", () => {
       // Only two sessions - below detectCommonPatterns' default minOccurrences of 3.
       store.recordExecutionNode(
