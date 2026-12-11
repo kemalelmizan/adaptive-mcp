@@ -15,7 +15,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { REPO_ROOT } from "./workspace.ts";
+import { PUBLISHABLE_PACKAGES, REPO_ROOT, packageVersion } from "./workspace.ts";
+import { releaseVersion } from "./version-release-plan.ts";
 
 const FAKE_GIT = `#!/bin/sh
 echo "$@" >> "$GIT_LOG"
@@ -147,8 +148,14 @@ describe("version-release.ts --no-push", () => {
 
 describe("release.ts --tag", () => {
   it("tags the released scope and pushes with --follow-tags", () => {
-    // `middleware` is not the highest publishable version, so a `v0.1.5` tag proves the
-    // `--packages` scope reached `version-release.ts` rather than "all publishable".
+    // Derived from the manifests, not pinned: every release bumps these, and a hardcoded
+    // version failed this test for a reason that had nothing to do with `--tag`.
+    const scoped = `v${packageVersion("@adaptivemcp/middleware")}`;
+    const highest = `v${releaseVersion(PUBLISHABLE_PACKAGES, packageVersion)}`;
+    // `middleware` is not the highest publishable version, so the tag proves the `--packages`
+    // scope reached `version-release.ts` rather than "all publishable".
+    expect(scoped).not.toBe(highest);
+
     const out = run(["--tag", "--packages", "middleware"], {
       served: true,
       script: "release.ts",
@@ -157,12 +164,14 @@ describe("release.ts --tag", () => {
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("--tag: committing version bump + pushing tag");
 
-    const message = "release: @adaptivemcp/* v0.1.5";
+    const message = `release: @adaptivemcp/* ${scoped}`;
     expect(out.gitCalls.filter((call) => call === `commit -m ${message}`)).toHaveLength(1);
-    expect(out.gitCalls.filter((call) => call === `tag -a v0.1.5 -m ${message}`)).toHaveLength(1);
+    expect(out.gitCalls.filter((call) => call === `tag -a ${scoped} -m ${message}`)).toHaveLength(
+      1,
+    );
     // `--tag` is the flow that pushes; it is not the `--no-push` one.
     expect(out.gitCalls.filter((call) => call === "push --follow-tags")).toHaveLength(1);
     // The version comes from the released scope, not the highest publishable package.
-    expect(out.gitCalls.some((call) => call.includes("v0.7.0"))).toBe(false);
+    expect(out.gitCalls.some((call) => call.includes(highest))).toBe(false);
   }, 120_000);
 });
