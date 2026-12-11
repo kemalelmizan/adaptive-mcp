@@ -553,8 +553,15 @@ export class GraphAnalyzer {
       const key = sequence.join(" -> ");
       const existing = patternCounts.get(key) ?? { count: 0, durations: [], successes: 0 };
       existing.count++;
-      const root = sessionNodes.find((n) => !n.parentId);
-      if (root?.durationMs) existing.durations.push(root.durationMs);
+      // The run's duration is the sum of its nodes, not just the root's: the same rule
+      // `getWorkflowForecast` documents. A root with no `durationMs` (an orchestrator that hands
+      // the work to children) dropped the whole run from the average, so a pattern of three
+      // 1000 ms runs reported `avgDurationMs: 0`. A run that measured nothing is still skipped —
+      // an absent measurement is not a 0 ms one.
+      const measured = sessionNodes.some((n) => n.durationMs !== undefined);
+      if (measured) {
+        existing.durations.push(sessionNodes.reduce((sum, n) => sum + (n.durationMs ?? 0), 0));
+      }
       // A pattern's success rate follows the workflow rule: the session succeeded only when
       // every node completed. A run still in progress or one the host cancelled is not a
       // success — "no failed node" was counting both.

@@ -463,6 +463,55 @@ describe("@adaptivemcp/graph-analysis GraphAnalyzer", () => {
     expect(soloB?.avgDurationMs).toBe(300);
   });
 
+  it("averages a pattern's run duration over all of its nodes", () => {
+    // The root carried no duration (an orchestrator that hands the work to its child), so the
+    // whole run was skipped and three 1000 ms runs reported `avgDurationMs: 0`.
+    for (const session of ["pr1", "pr2", "pr3"]) {
+      store.recordExecutionNode(
+        node({
+          id: `${session}-root`,
+          sessionId: session,
+          workflowId: "wf-dur",
+          toolName: "plan",
+          childrenIds: [`${session}-child`],
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: `${session}-child`,
+          sessionId: session,
+          workflowId: "wf-dur",
+          toolName: "run",
+          parentId: `${session}-root`,
+          durationMs: 1000,
+        }),
+      );
+    }
+    // A fourth run of the same pattern measured nothing: it is skipped, not averaged in as 0.
+    store.recordExecutionNode(
+      node({
+        id: "pr4-root",
+        sessionId: "pr4",
+        workflowId: "wf-dur",
+        toolName: "plan",
+        childrenIds: ["pr4-child"],
+      }),
+    );
+    store.recordExecutionNode(
+      node({
+        id: "pr4-child",
+        sessionId: "pr4",
+        workflowId: "wf-dur",
+        toolName: "run",
+        parentId: "pr4-root",
+      }),
+    );
+
+    const patterns = analyzer.detectCommonPatterns("wf-dur");
+    expect(patterns[0]?.pattern).toBe("plan -> run");
+    expect(patterns[0]?.avgDurationMs).toBe(1000);
+  });
+
   it("counts only an all-completed session as a workflow success", () => {
     // Same rule as the extension's workflow document: a run still in progress or one the host
     // cancelled is not a success, even though no node has *failed*.
