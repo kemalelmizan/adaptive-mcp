@@ -45,6 +45,7 @@ import {
   waitForPublished,
 } from "./lib/workspace.ts";
 import { RegistryGapError, assertPublished } from "./lib/release-gate.ts";
+import { resumeCommand } from "./lib/release-plan.ts";
 import {
   PUSH_COMMAND,
   checkTree,
@@ -119,7 +120,7 @@ async function main(): Promise<void> {
       "[version-release] publish them first (the registry is eventually consistent, so " +
         "re-check before concluding a publish failed), then re-run:",
     );
-    console.error("[version-release]   node scripts/release.ts --continue --otp <CODE>");
+    console.error(`[version-release]   ${resumeCommand(process.env)}`);
     console.error("[version-release] (registry unreachable? pass --skip-verify to tag anyway)");
     process.exit(1);
   }

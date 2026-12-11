@@ -317,7 +317,8 @@ async function main(): Promise<void> {
 
   if (failed.length > 0) {
     console.error(`[release] FAILED: ${failed.map((f) => `${f.pkg}@${f.version}`).join(", ")}`);
-    console.error("[release] not tagging. Fix the cause (e.g. a fresh OTP), then resume with:");
+    // The resume line already carries `--otp` for a local run, or the workflow for OIDC.
+    console.error("[release] not tagging. Fix the cause, then resume with:");
     console.error(`[release]   ${resumeCommand(process.env)}`);
     process.exit(1);
   }
