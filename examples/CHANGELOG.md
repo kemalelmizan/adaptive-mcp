@@ -1,5 +1,14 @@
 # @adaptivemcp/examples
 
+## 0.0.29
+
+### Patch Changes
+
+- Updated dependencies [2437c66]
+  - @adaptivemcp/spec@0.7.2
+  - @adaptivemcp/memory@0.7.3
+  - @adaptivemcp/middleware@0.1.6
+
 ## 0.0.28
 
 ### Patch Changes

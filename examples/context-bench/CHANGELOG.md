@@ -1,5 +1,12 @@
 # @adaptivemcp/context-bench
 
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [2437c66]
+  - @adaptivemcp/memory@0.7.3
+
 ## 0.0.3
 
 ### Patch Changes
