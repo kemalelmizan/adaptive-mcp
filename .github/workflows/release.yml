@@ -5,6 +5,11 @@
 # trusted publishing exchange GitHub's OIDC identity for a short-lived upload credential —
 # no token, no OTP, nothing to click.
 #
+# Tags: `vX.Y.Z` is a workspace release, `pkg-vX.Y.Z` a single package (the tag
+# `version-release.ts` would derive for a one-package bump, and the way trust is
+# validated one package at a time). The tag picks the trigger, never the versions:
+# `release.ts --no-version` publishes whatever is not on npm yet.
+#
 # Prerequisites:
 #   * per package, on npmjs.com -> package -> Settings -> Trusted publishing:
 #       owner kemalelmizan, repository adaptive-mcp, workflow release.yml,
@@ -15,7 +20,7 @@ name: release
 
 "on":
   push:
-    tags: ["v*"]
+    tags: ["v*", "*-v*"]
 
 permissions:
   contents: read

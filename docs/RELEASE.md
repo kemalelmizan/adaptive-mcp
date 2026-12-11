@@ -137,6 +137,21 @@ The workflow runs `pnpm build:publishable` and `node scripts/release.ts --no-ver
 "publish every version that is not on npm yet" — then waits for the registry to serve them.
 Nothing else runs there: every gate stays local (`pnpm ci`).
 
+**One package at a time.** The tag only decides whether the workflow runs; the versions come
+from the tree. So a single-package release uses the tag `version-release.ts --packages <pkg>`
+would derive, e.g.:
+
+```bash
+pnpm changeset version                 # bumps @adaptivemcp/mcp-binary to 0.2.2
+git add -A && git commit -S -m "release: @adaptivemcp/mcp-binary v0.2.2"
+git tag -m "release: @adaptivemcp/mcp-binary v0.2.2" mcp-binary-v0.2.2
+git push origin main mcp-binary-v0.2.2
+```
+
+The workflow trigger accepts `v*` (workspace release) and `*-v*` (package release). Packages
+that are already on npm are skipped, so the run publishes exactly the versions the commit
+bumped — which is how trust is validated one package at a time.
+
 Per package, npm must trust exactly this workflow (Settings -> Trusted publishing on
 npmjs.com): owner `kemalelmizan`, repository `adaptive-mcp`, workflow `release.yml`, with
 **`npm publish` allowed** (configs created after 2026-09-03 default to stage-only). Each

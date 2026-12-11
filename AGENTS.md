@@ -261,9 +261,9 @@ for drift you did not introduce. The gate compares against `origin/main` by defa
 set `FORMAT_BASE=<ref>` to compare against something else.
 
 **No hosted gates, one hosted release step.** GitHub Actions runs only
-`.github/workflows/release.yml`, which publishes a pushed `v*` tag through npm
-trusted publishing (GitHub OIDC, no token or OTP); it is not a gate and nothing
-waits on it. `pnpm ci` (`scripts/ci.sh`) runs the gates on this machine — install,
+`.github/workflows/release.yml`, which publishes a pushed `v*` (workspace) or
+`pkg-v*` (single package) tag through npm trusted publishing (GitHub OIDC, no
+token or OTP); it is not a gate and nothing waits on it. `pnpm ci` (`scripts/ci.sh`) runs the gates on this machine — install,
 lint, `format:check`, typecheck, `docs:check`, `deps:check`, build, test,
 coverage, a release dry-run, and the real-server integration tests. `pnpm ci
 --verify` skips the integration half. CI was disabled on this repository for a while
