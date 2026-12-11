@@ -1,5 +1,5 @@
 import type { Store, Recommendation, ToolResultClassifier } from "@adaptivemcp/spec";
-import type { ApprovalGate, ApprovalDecision } from "@adaptivemcp/approval";
+import type { ApprovalDecision } from "@adaptivemcp/approval";
 import type { RetryPolicy } from "@adaptivemcp/orchestration";
 import {
   MiddlewareChain,
@@ -32,10 +32,21 @@ export interface ToolHandler {
   ): Promise<{ ok: boolean; error?: string; output?: unknown }>;
 }
 
+/**
+ * The approval seam: anything that answers allow / deny / require_confirmation.
+ *
+ * Structural on purpose — the option used to name the concrete `ApprovalGate` class, which made
+ * a host's own gate (or a test double) a type error even though the client only ever calls this
+ * one method.
+ */
+export interface ApprovalGateLike {
+  gate(toolName: string, serverName?: string): ApprovalDecision;
+}
+
 export interface ThinClientOptions {
   memory: Store;
   /** The approval gate used before each tool call. */
-  gate: ApprovalGate;
+  gate: ApprovalGateLike;
   /**
    * Called when the gate returns `require_confirmation`. Return true to proceed.
    * In a real client this would prompt a human; here it is injectable.
@@ -103,7 +114,7 @@ export interface ThinClientOptions {
  */
 export class ThinClient {
   private memory: Store;
-  private gate: ApprovalGate;
+  private gate: ApprovalGateLike;
   private requestApproval: (toolName: string) => boolean | Promise<boolean>;
   private defaultRetry: RetryPolicy;
   private classifyResult?: ToolResultClassifier;
@@ -164,11 +175,17 @@ export class ThinClient {
       return { decision, executed: false };
     }
     if (decision === "require_confirmation") {
-      const approved = await this.requestApproval(toolName);
-      if (!approved) {
-        record(false, "approval denied");
+      if (!(await this.requestApproval(toolName))) {
+        // Not a tool failure: the tool never ran, so the caller's recorder must not see one.
+        // `deny` already behaves this way, and a recorded failure here would feed the very
+        // failure rate the gate uses to ask for confirmation in the first place.
         return { decision, executed: false };
       }
+    } else if ((decision as string) !== "allow") {
+      // A gate is a policy seam: a JavaScript caller, or a decision read from config, can
+      // return something outside the union. Anything that is not an explicit allow fails
+      // closed — the alternative is executing a call a policy meant to stop.
+      return { decision, executed: false };
     }
 
     const call: PlannedCall = { toolName, serverName, input };

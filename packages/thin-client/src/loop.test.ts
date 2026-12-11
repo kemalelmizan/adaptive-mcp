@@ -113,6 +113,49 @@ describe("@adaptivemcp/thin-client", () => {
     expect(called).toBe(false);
   });
 
+  it("does not report a declined confirmation as a tool failure", async () => {
+    // `deny` never calls the recorder, and a declined approval now matches it: the tool did
+    // not run, so `ok: false` here would count as a failure and feed the gate's own
+    // flaky-threshold rule — a decline would make the tool look flakier, asking for more
+    // confirmations.
+    store.ensureTool("deploy_service", "srv");
+    store.setAnnotation({ toolName: "deploy_service", risk: "high" });
+    client = new ThinClient({ memory: store, gate, requestApproval: () => false });
+    const recorded: Array<{ ok: boolean; error?: string }> = [];
+    const res = await client.run(
+      "deploy_service",
+      async () => ({ ok: true }),
+      {},
+      (ok, error) => recorded.push({ ok, error }),
+    );
+
+    expect(res.executed).toBe(false);
+    expect(recorded).toEqual([]);
+  });
+
+  it("fails closed when the gate returns a decision outside the union", async () => {
+    // The gate is a policy seam: a JavaScript caller, or a decision read from configuration,
+    // can return something the type does not describe. Anything that is not an explicit
+    // `allow` must not execute.
+    let called = false;
+    const odd = {
+      gate: () => "confirm" as unknown as ReturnType<ApprovalGate["gate"]>,
+    };
+    client = new ThinClient({ memory: store, gate: odd });
+    const res = await client.run(
+      "deploy_service",
+      async () => {
+        called = true;
+        return { ok: true };
+      },
+      {},
+      () => {},
+    );
+
+    expect(called).toBe(false);
+    expect(res.executed).toBe(false);
+  });
+
   it("retries using the store-derived policy", async () => {
     record(store, "deploy_service", 0.3, 40);
     new Orchestrator({ memory: store }).planTool("deploy_service");
