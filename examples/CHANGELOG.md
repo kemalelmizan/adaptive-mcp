@@ -1,5 +1,23 @@
 # @adaptivemcp/examples
 
+## 0.0.17
+
+### Patch Changes
+
+- Updated dependencies
+  - @adaptivemcp/spec@0.7.1
+  - @adaptivemcp/graph-analysis@0.2.5
+  - @adaptivemcp/memory@0.7.1
+  - @adaptivemcp/telemetry@0.1.11
+  - @adaptivemcp/evaluation@0.4.4
+  - @adaptivemcp/extension@0.5.4
+  - @adaptivemcp/runtime@0.4.4
+  - @adaptivemcp/routing@0.5.1
+  - @adaptivemcp/orchestration@0.2.8
+  - @adaptivemcp/approval@0.2.8
+  - @adaptivemcp/thin-client@0.5.3
+  - @adaptivemcp/middleware@0.1.6
+
 ## 0.0.16
 
 ### Patch Changes

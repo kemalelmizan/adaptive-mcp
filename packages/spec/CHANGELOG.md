@@ -1,5 +1,13 @@
 # @adaptivemcp/spec
 
+## 0.7.1
+
+### Patch Changes
+
+- Add `repository` metadata (type, url, directory) so the packages can be published through npm trusted publishing.
+
+  npm validates a trusted publish against the packed `package.json`, and rejects the upload when a package has no `repository.url` matching the GitHub repository. The field is the only change in this release.
+
 ## 0.7.0
 
 ### Minor Changes
