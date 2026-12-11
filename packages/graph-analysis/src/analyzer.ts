@@ -1,5 +1,17 @@
 import type { MemoryStore } from "@adaptivemcp/memory";
-import type { ExecutionNode, CriticalPathResult, Bottleneck, FanOutReport, FailureCascade, CausalCascade, AntiPattern, CostBreakdown, WorkflowStats, WorkflowPattern, WorkflowForecast } from "@adaptivemcp/spec";
+import type {
+  ExecutionNode,
+  CriticalPathResult,
+  Bottleneck,
+  FanOutReport,
+  FailureCascade,
+  CausalCascade,
+  AntiPattern,
+  CostBreakdown,
+  WorkflowStats,
+  WorkflowPattern,
+  WorkflowForecast,
+} from "@adaptivemcp/spec";
 
 /**
  * Analyzes execution graphs to derive insights about workflow performance,
@@ -38,7 +50,7 @@ export class GraphAnalyzer {
     }
 
     // Build adjacency list
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     const childrenMap = new Map<string, string[]>();
     const parentMap = new Map<string, string | undefined>();
 
@@ -48,7 +60,7 @@ export class GraphAnalyzer {
     }
 
     // Find root nodes
-    const roots = nodes.filter(n => !n.parentId);
+    const roots = nodes.filter((n) => !n.parentId);
 
     // DFS to find all paths and their durations
     let maxDuration = 0;
@@ -73,9 +85,7 @@ export class GraphAnalyzer {
       onPath.add(nodeId);
       // A child already on this path is not walked again; a node whose every child was skipped
       // ends the walkable path, which is what a leaf is to the longest-path search.
-      const children = (childrenMap.get(nodeId) ?? []).filter(
-        (childId) => !onPath.has(childId),
-      );
+      const children = (childrenMap.get(nodeId) ?? []).filter((childId) => !onPath.has(childId));
       if (children.length === 0) {
         if (newDuration > maxDuration) {
           maxDuration = newDuration;
@@ -141,9 +151,7 @@ export class GraphAnalyzer {
       });
     }
 
-    return bottlenecks
-      .sort((a, b) => b.impactScore - a.impactScore)
-      .slice(0, topN);
+    return bottlenecks.sort((a, b) => b.impactScore - a.impactScore).slice(0, topN);
   }
 
   /**
@@ -225,12 +233,16 @@ export class GraphAnalyzer {
       }
     }
 
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     for (const apex of nodes) {
       if (apex.childrenIds.length < 2) continue;
       const join = this.findDiamondJoin(apex, nodeMap);
       if (join) {
-        patterns.push({ type: "diamond_dependency", nodes: [apex, join], severity: apex.childrenIds.length });
+        patterns.push({
+          type: "diamond_dependency",
+          nodes: [apex, join],
+          severity: apex.childrenIds.length,
+        });
       }
     }
 
@@ -242,7 +254,10 @@ export class GraphAnalyzer {
    * looking for the first node reachable from >=2 distinct children — the
    * point where the fan-out reconverges.
    */
-  private findDiamondJoin(apex: ExecutionNode, nodeMap: Map<string, ExecutionNode>): ExecutionNode | undefined {
+  private findDiamondJoin(
+    apex: ExecutionNode,
+    nodeMap: Map<string, ExecutionNode>,
+  ): ExecutionNode | undefined {
     const MAX_DEPTH = 20;
     const reachedByBranch = new Map<string, Set<number>>();
 
@@ -277,7 +292,7 @@ export class GraphAnalyzer {
    */
   getFailureCascade(sessionId: string): FailureCascade[] {
     const nodes = this.fetchSessionNodes(sessionId);
-    const failedNodes = nodes.filter(n => n.status === "failed");
+    const failedNodes = nodes.filter((n) => n.status === "failed");
     const cascades: FailureCascade[] = [];
 
     for (const failed of failedNodes) {
@@ -302,9 +317,9 @@ export class GraphAnalyzer {
    */
   getCausalCascade(sessionId: string): CausalCascade {
     const nodes = this.fetchSessionNodes(sessionId);
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
-    const failedNodes = nodes.filter(n => n.status === "failed");
-    const failedIds = new Set(failedNodes.map(n => n.id));
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const failedNodes = nodes.filter((n) => n.status === "failed");
+    const failedIds = new Set(failedNodes.map((n) => n.id));
 
     const rootCauses: ExecutionNode[] = [];
     const symptoms: Array<{ node: ExecutionNode; causedBy: ExecutionNode }> = [];
@@ -327,7 +342,10 @@ export class GraphAnalyzer {
       }
     }
 
-    const blastRadius = rootCauses.reduce((sum, rc) => sum + this.getDescendants(rc.id, nodes).length, 0);
+    const blastRadius = rootCauses.reduce(
+      (sum, rc) => sum + this.getDescendants(rc.id, nodes).length,
+      0,
+    );
 
     return { rootCauses, symptoms, blastRadius };
   }
@@ -390,13 +408,13 @@ export class GraphAnalyzer {
     let successCount = 0;
 
     for (const [, sessionNodes] of sessions) {
-      const root = sessionNodes.find(n => !n.parentId);
+      const root = sessionNodes.find((n) => !n.parentId);
       if (root) {
         totalDuration += root.durationMs ?? 0;
         totalCost += sessionNodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
         // Same rule as the extension's workflow document: a session succeeded only when every
         // node completed — a run still in progress or one the host cancelled is not a success.
-        if (sessionNodes.every(n => n.status === "completed")) successCount++;
+        if (sessionNodes.every((n) => n.status === "completed")) successCount++;
       }
     }
 
@@ -430,24 +448,38 @@ export class GraphAnalyzer {
     }
     const historicalRuns = [...historicalSessions.values()];
     const avgNodeCount =
-      historicalRuns.length > 0 ? historicalRuns.reduce((sum, run) => sum + run.length, 0) / historicalRuns.length : 0;
+      historicalRuns.length > 0
+        ? historicalRuns.reduce((sum, run) => sum + run.length, 0) / historicalRuns.length
+        : 0;
     // The run's duration is the sum of its nodes, the measure `elapsedDurationMs` uses below.
     // Taking only the root node mixed units: a historical run of 1000 ms + a 500 ms child was a
     // 1500 ms baseline for a projection that would otherwise add every node.
     const avgDurationMs =
       historicalRuns.length > 0
-        ? historicalRuns.reduce((sum, run) => sum + run.reduce((s, n) => s + (n.durationMs ?? 0), 0), 0) / historicalRuns.length
+        ? historicalRuns.reduce(
+            (sum, run) => sum + run.reduce((s, n) => s + (n.durationMs ?? 0), 0),
+            0,
+          ) / historicalRuns.length
         : 0;
     const avgCost =
       historicalRuns.length > 0
-        ? historicalRuns.reduce((sum, run) => sum + run.reduce((s, n) => s + (n.cost?.amount ?? 0), 0), 0) / historicalRuns.length
+        ? historicalRuns.reduce(
+            (sum, run) => sum + run.reduce((s, n) => s + (n.cost?.amount ?? 0), 0),
+            0,
+          ) / historicalRuns.length
         : 0;
     const historicalFailureRate =
       historicalRuns.length > 0
-        ? historicalRuns.filter(run => run.some(n => n.status === "failed")).length / historicalRuns.length
+        ? historicalRuns.filter((run) => run.some((n) => n.status === "failed")).length /
+          historicalRuns.length
         : 0;
 
-    const progressRatio = avgNodeCount > 0 ? Math.min(1, sessionNodes.length / avgNodeCount) : sessionNodes.length > 0 ? 1 : 0;
+    const progressRatio =
+      avgNodeCount > 0
+        ? Math.min(1, sessionNodes.length / avgNodeCount)
+        : sessionNodes.length > 0
+          ? 1
+          : 0;
     const elapsedDurationMs = sessionNodes.reduce((sum, n) => sum + (n.durationMs ?? 0), 0);
     const elapsedCost = sessionNodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
 
@@ -457,23 +489,31 @@ export class GraphAnalyzer {
     // projected at the 1500 ms historical average because the average was larger.
     const measuredDuration = sessionNodes.some((n) => n.durationMs !== undefined);
     const measuredCost = sessionNodes.some((n) => n.cost !== undefined);
-    const projectedDurationMs =
-      progressRatio > 0 && progressRatio < 1
+    // Nothing measured is not the same as measured zero: a partial session whose recorded nodes
+    // carry no duration yet extrapolated `0 / progress` and forecast a 0 ms total even when every
+    // historical run took 1500 ms. The baseline is the only estimate until something is measured.
+    const projectedDurationMs = !measuredDuration
+      ? avgDurationMs
+      : progressRatio > 0 && progressRatio < 1
         ? elapsedDurationMs / progressRatio
-        : measuredDuration
-          ? elapsedDurationMs
-          : avgDurationMs;
-    const projectedCost =
-      progressRatio > 0 && progressRatio < 1
+        : elapsedDurationMs;
+    const projectedCost = !measuredCost
+      ? avgCost
+      : progressRatio > 0 && progressRatio < 1
         ? elapsedCost / progressRatio
-        : measuredCost
-          ? elapsedCost
-          : avgCost;
+        : elapsedCost;
 
-    const failedSoFar = sessionNodes.filter(n => n.status === "failed").length;
+    const failedSoFar = sessionNodes.filter((n) => n.status === "failed").length;
     const observedFailureRatio = sessionNodes.length > 0 ? failedSoFar / sessionNodes.length : 0;
-    // A failure already observed in this session makes the outcome certain.
-    const failureProbability = failedSoFar > 0 ? 1 : (historicalFailureRate + observedFailureRatio) / 2;
+    // A failure already observed in this session makes the outcome certain. With no node recorded
+    // there is no observation to blend: averaging in a fabricated 0 halved a workflow that failed
+    // every historical run to 50%.
+    const failureProbability =
+      failedSoFar > 0
+        ? 1
+        : sessionNodes.length > 0
+          ? (historicalFailureRate + observedFailureRatio) / 2
+          : historicalFailureRate;
 
     return { workflowId, progressRatio, projectedDurationMs, projectedCost, failureProbability };
   }
@@ -484,7 +524,7 @@ export class GraphAnalyzer {
   detectCommonPatterns(workflowId: string, minOccurrences = 3): WorkflowPattern[] {
     const nodes = this.fetchWorkflowNodes(workflowId);
     const sessions = new Map<string, ExecutionNode[]>();
-    
+
     for (const node of nodes) {
       const sessionNodes = sessions.get(node.sessionId) ?? [];
       sessionNodes.push(node);
@@ -496,7 +536,7 @@ export class GraphAnalyzer {
     // the *right* session per pattern, not always the first one seen).
     const sequences: Array<{ sequence: string[]; sessionNodes: ExecutionNode[] }> = [];
     for (const [, sessionNodes] of sessions) {
-      const root = sessionNodes.find(n => !n.parentId);
+      const root = sessionNodes.find((n) => !n.parentId);
       if (root) {
         const sequence = this.getToolSequence(root, sessionNodes);
         sequences.push({ sequence, sessionNodes });
@@ -504,18 +544,21 @@ export class GraphAnalyzer {
     }
 
     // Count pattern frequencies
-    const patternCounts = new Map<string, { count: number; durations: number[]; successes: number }>();
+    const patternCounts = new Map<
+      string,
+      { count: number; durations: number[]; successes: number }
+    >();
 
     for (const { sequence, sessionNodes } of sequences) {
       const key = sequence.join(" -> ");
       const existing = patternCounts.get(key) ?? { count: 0, durations: [], successes: 0 };
       existing.count++;
-      const root = sessionNodes.find(n => !n.parentId);
+      const root = sessionNodes.find((n) => !n.parentId);
       if (root?.durationMs) existing.durations.push(root.durationMs);
       // A pattern's success rate follows the workflow rule: the session succeeded only when
       // every node completed. A run still in progress or one the host cancelled is not a
       // success — "no failed node" was counting both.
-      if (sessionNodes.every(n => n.status === "completed")) existing.successes++;
+      if (sessionNodes.every((n) => n.status === "completed")) existing.successes++;
       patternCounts.set(key, existing);
     }
 
@@ -525,9 +568,10 @@ export class GraphAnalyzer {
         patterns.push({
           pattern,
           frequency: data.count / sequences.length,
-          avgDurationMs: data.durations.length > 0 
-            ? data.durations.reduce((a, b) => a + b, 0) / data.durations.length 
-            : 0,
+          avgDurationMs:
+            data.durations.length > 0
+              ? data.durations.reduce((a, b) => a + b, 0) / data.durations.length
+              : 0,
           successRate: data.count > 0 ? data.successes / data.count : 0,
         });
       }
@@ -539,7 +583,9 @@ export class GraphAnalyzer {
   /**
    * Detect anomalies in a session compared to historical patterns.
    */
-  detectAnomalies(sessionId: string): Array<{ type: string; node: ExecutionNode; description: string }> {
+  detectAnomalies(
+    sessionId: string,
+  ): Array<{ type: string; node: ExecutionNode; description: string }> {
     const nodes = this.fetchSessionNodes(sessionId);
     const anomalies: Array<{ type: string; node: ExecutionNode; description: string }> = [];
 
@@ -577,7 +623,7 @@ export class GraphAnalyzer {
   }
 
   private getDescendants(nodeId: string, allNodes: ExecutionNode[]): ExecutionNode[] {
-    const nodeMap = new Map(allNodes.map(n => [n.id, n]));
+    const nodeMap = new Map(allNodes.map((n) => [n.id, n]));
     const descendants: ExecutionNode[] = [];
     const queue = [nodeId];
 
@@ -599,7 +645,7 @@ export class GraphAnalyzer {
   }
 
   private getToolSequence(root: ExecutionNode, allNodes: ExecutionNode[]): string[] {
-    const nodeMap = new Map(allNodes.map(n => [n.id, n]));
+    const nodeMap = new Map(allNodes.map((n) => [n.id, n]));
     const sequence: string[] = [];
     const queue = [root];
 
