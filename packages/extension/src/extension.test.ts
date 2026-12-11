@@ -257,6 +257,33 @@ describe("@adaptivemcp/extension", () => {
     expect(store.getTool("deploy_service")!.stats.invocations).toBe(0);
   });
 
+  it("ends a cyclic graph walk instead of overflowing the stack", () => {
+    // A node that lists an ancestor as its child is malformed but storable; the critical-path
+    // walk recursed until `RangeError: Maximum call stack size exceeded` (the analyzer's twin
+    // has the `onPath` guard this copy lacked).
+    store.recordExecutionNode(
+      node({ id: "a", toolName: "alpha", sessionId: "s1", durationMs: 1, childrenIds: ["b"] }),
+    );
+    store.recordExecutionNode(
+      node({
+        id: "b",
+        toolName: "beta",
+        sessionId: "s1",
+        parentId: "a",
+        durationMs: 1,
+        childrenIds: ["a"],
+      }),
+    );
+    const controller = new ExtensionController({ memory: store });
+
+    const doc = JSON.parse(
+      controller.graphInsightsResourceText("s1", "application/json") as string,
+    ) as { critical_path: string[]; total_nodes: number };
+
+    expect(doc.critical_path).toEqual(["alpha", "beta"]);
+    expect(doc.total_nodes).toBe(2);
+  });
+
   describe("graph resource ETags (Phase 9.3)", () => {
     it.each([
       [

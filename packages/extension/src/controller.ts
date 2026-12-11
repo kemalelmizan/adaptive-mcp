@@ -498,7 +498,16 @@ export class ExtensionController {
     let maxDuration = 0;
     let criticalPath: ExecutionNode[] = [];
 
-    function dfs(nodeId: string, currentPath: ExecutionNode[], currentDuration: number) {
+    // Same guard as `GraphAnalyzer.getCriticalPath`: a cycle must end the walk, not the process.
+    // This copy recursed until `RangeError: Maximum call stack size exceeded` on a node that
+    // lists an ancestor as its child.
+    function dfs(
+      nodeId: string,
+      currentPath: ExecutionNode[],
+      currentDuration: number,
+      onPath: Set<string>,
+    ) {
+      if (onPath.has(nodeId)) return;
       const node = nodeMap.get(nodeId);
       if (!node) return;
 
@@ -506,20 +515,23 @@ export class ExtensionController {
       const nodeDuration = node.durationMs ?? 0;
       const newDuration = currentDuration + nodeDuration;
 
-      if (node.childrenIds.length === 0) {
+      onPath.add(nodeId);
+      const children = node.childrenIds.filter((childId) => !onPath.has(childId));
+      if (children.length === 0) {
         if (newDuration > maxDuration) {
           maxDuration = newDuration;
           criticalPath = newPath;
         }
       } else {
-        for (const childId of node.childrenIds) {
-          dfs(childId, newPath, newDuration);
+        for (const childId of children) {
+          dfs(childId, newPath, newDuration, onPath);
         }
       }
+      onPath.delete(nodeId);
     }
 
     for (const root of roots) {
-      dfs(root.id, [], 0);
+      dfs(root.id, [], 0, new Set());
     }
 
     return criticalPath;
