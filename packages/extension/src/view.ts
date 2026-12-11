@@ -1,6 +1,11 @@
 import yaml from "js-yaml";
 import { createHash } from "node:crypto";
-import type { MetricCell, ToolRecord, ExecutionGraphResource, SamplingRecommendationPayload } from "@adaptivemcp/spec";
+import type {
+  MetricCell,
+  ToolRecord,
+  ExecutionGraphResource,
+  SamplingRecommendationPayload,
+} from "@adaptivemcp/spec";
 
 /**
  * One aggregated metric cell projected into the view, keyed by window/dimension
@@ -11,6 +16,8 @@ export interface ToolMetricView {
   invocations: number;
   failures: number;
   failure_rate: number;
+  /** Observations that carried a duration — the divisor of `avg_duration_ms`. */
+  duration_count: number;
   avg_duration_ms: number | null;
   avg_input_tokens?: number;
   avg_output_tokens?: number;
@@ -29,7 +36,9 @@ function cellMetricLabel(cell: MetricCell): string {
   const dims = cell.dimensions;
   const parts = [cell.window];
   if (dims.decodingProfile !== undefined) {
-    parts.push(`decoding=${dims.decodingProfile}@${dims.model ?? "?"}/${dims.resolverVersion ?? "?"}`);
+    parts.push(
+      `decoding=${dims.decodingProfile}@${dims.model ?? "?"}/${dims.resolverVersion ?? "?"}`,
+    );
   } else if (dims.model !== undefined) {
     parts.push(`model=${dims.model}`);
   }
@@ -37,12 +46,15 @@ function cellMetricLabel(cell: MetricCell): string {
 }
 
 function cellMetricView(cell: MetricCell): ToolMetricView {
-  const retryRate = cell.invocations > 0 ? (cell.attempts - cell.invocations) / cell.invocations : 0;
+  const retryRate =
+    cell.invocations > 0 ? (cell.attempts - cell.invocations) / cell.invocations : 0;
   return {
     invocations: cell.invocations,
     failures: cell.failures,
     failure_rate: cell.invocations > 0 ? Number((cell.failures / cell.invocations).toFixed(4)) : 0,
-    avg_duration_ms: cell.durationCount > 0 ? Math.round(cell.durationSum / cell.durationCount) : null,
+    duration_count: cell.durationCount,
+    avg_duration_ms:
+      cell.durationCount > 0 ? Math.round(cell.durationSum / cell.durationCount) : null,
     ...(cell.tokenCount > 0
       ? {
           avg_input_tokens: Math.round(cell.tokenInSum / cell.tokenCount),
@@ -108,6 +120,8 @@ export interface ToolMetadataView {
     invocations: number;
     failures: number;
     failure_rate: number;
+    /** How many observations carried a duration — the divisor of `avg_duration_ms`. */
+    duration_count: number;
     avg_duration_ms: number | null;
     total_cost: number;
     last_observed_at: string | null;
@@ -137,11 +151,23 @@ export function toToolMetadataView(
   for (const i of record.insights) {
     insights[i.key] = { value: i.value, confidence: i.confidence, source: i.source };
   }
-  
+
   // Extract budget and approval recommendations
-  const budgetRec = record.recommendations.find(r => r.type === "routing" && r.payload && typeof r.payload === "object" && "perToolLimit" in r.payload);
-  const approvalRec = record.recommendations.find(r => r.type === "approval" && r.payload && typeof r.payload === "object" && "decision" in r.payload);
-  const samplingRec = record.recommendations.find(r => r.type === "sampling");
+  const budgetRec = record.recommendations.find(
+    (r) =>
+      r.type === "routing" &&
+      r.payload &&
+      typeof r.payload === "object" &&
+      "perToolLimit" in r.payload,
+  );
+  const approvalRec = record.recommendations.find(
+    (r) =>
+      r.type === "approval" &&
+      r.payload &&
+      typeof r.payload === "object" &&
+      "decision" in r.payload,
+  );
+  const samplingRec = record.recommendations.find((r) => r.type === "sampling");
 
   return {
     name: record.toolName,
@@ -151,8 +177,12 @@ export function toToolMetadataView(
       owner: record.annotation.owner,
       tags: record.annotation.tags,
       description: record.annotation.description,
-      budget: budgetRec ? { limit: (budgetRec.payload as { perToolLimit: number }).perToolLimit, currency: "USD" } : undefined,
-      require_approval: approvalRec ? (approvalRec.payload as { decision: string }).decision === "require_confirmation" : undefined,
+      budget: budgetRec
+        ? { limit: (budgetRec.payload as { perToolLimit: number }).perToolLimit, currency: "USD" }
+        : undefined,
+      require_approval: approvalRec
+        ? (approvalRec.payload as { decision: string }).decision === "require_confirmation"
+        : undefined,
       sampling: samplingRec ? (samplingRec.payload as SamplingRecommendationPayload) : undefined,
     },
     insights,
@@ -165,6 +195,13 @@ export function toToolMetadataView(
       invocations: record.stats.invocations,
       failures: record.stats.failures,
       failure_rate: Number(record.stats.failureRate.toFixed(4)),
+      // The average is over the observations that carried a duration, not over every
+      // invocation; without the divisor a client cannot read the value. A legacy record has no
+      // count, and the old fold implied one duration per invocation.
+      duration_count:
+        record.stats.avgDurationMs == null
+          ? 0
+          : (record.stats.durationCount ?? record.stats.invocations),
       avg_duration_ms: record.stats.avgDurationMs,
       total_cost: record.stats.totalCost,
       last_observed_at: record.stats.lastObservedAt,
@@ -183,14 +220,17 @@ export interface ToolsMetadataDocument {
   tools: ToolMetadataView[];
   /** Graph insights aggregated across all tools. */
   graphInsights?: {
-    workflows: Record<string, {
-      avgDurationMs: number;
-      successRate: number;
-      avgCost: number;
-      commonBottlenecks: string[];
-      typicalFanOut: number;
-      failureBlastRadius: number;
-    }>;
+    workflows: Record<
+      string,
+      {
+        avgDurationMs: number;
+        successRate: number;
+        avgCost: number;
+        commonBottlenecks: string[];
+        typicalFanOut: number;
+        failureBlastRadius: number;
+      }
+    >;
   };
 }
 
@@ -242,7 +282,8 @@ export interface GraphInsightsDocument {
 }
 
 /** Union of all document types for serialization. */
-export type AnyDocument = ToolsMetadataDocument | ExecutionGraphDocument | WorkflowGraphDocument | GraphInsightsDocument;
+export type AnyDocument =
+  ToolsMetadataDocument | ExecutionGraphDocument | WorkflowGraphDocument | GraphInsightsDocument;
 
 export function renderToolsMetadata(
   records: ToolRecord[],
@@ -274,7 +315,12 @@ export function computeEtag(payload: unknown): string {
 
 export function toYaml(doc: AnyDocument): string {
   // Strict dump: no custom tags, no object refs — safe to re-parse.
-  return yaml.dump(doc, { lineWidth: 120, sortKeys: false, noRefs: true, schema: yaml.JSON_SCHEMA });
+  return yaml.dump(doc, {
+    lineWidth: 120,
+    sortKeys: false,
+    noRefs: true,
+    schema: yaml.JSON_SCHEMA,
+  });
 }
 
 /** Serialize the document in the requested MIME type (YAML or JSON). */

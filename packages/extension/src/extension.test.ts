@@ -89,6 +89,7 @@ describe("@adaptivemcp/extension", () => {
       invocations: 1,
       failures: 0,
       retry_rate: 1,
+      duration_count: 1,
       avg_duration_ms: 120,
       avg_input_tokens: 10,
       avg_output_tokens: 5,
@@ -129,6 +130,49 @@ describe("@adaptivemcp/extension", () => {
       a.close();
       b.close();
     }
+  });
+
+  it("exposes the duration sample behind both averages", () => {
+    // `avg_duration_ms` is over the observations that carried a duration; without the divisor a
+    // client could not tell a 2-observation average from a 200-observation one.
+    const base = {
+      toolName: "deploy_service",
+      serverName: "srv",
+      timestamp: new Date().toISOString(),
+      status: "completed" as const,
+    };
+    store.recordExecution({ ...base, id: "t1", durationMs: 100 });
+    store.recordExecution({ ...base, id: "t2", durationMs: 300 });
+    store.recordExecution({ ...base, id: "t3" }); // reported without a duration
+
+    const tool = new ExtensionController({ memory: store }).view().tools[0]!;
+    expect(tool.stats.invocations).toBe(3);
+    expect(tool.stats.duration_count).toBe(2);
+    expect(tool.stats.avg_duration_ms).toBe(200);
+    expect(tool.metrics?.["all"]?.duration_count).toBe(2);
+    expect(tool.metrics?.["all"]?.avg_duration_ms).toBe(200);
+  });
+
+  it("falls back to every invocation for a legacy record without a duration count", () => {
+    const legacy = {
+      toolName: "old_tool",
+      annotation: { toolName: "old_tool" },
+      insights: [],
+      recommendations: [],
+      stats: {
+        invocations: 5,
+        failures: 0,
+        failureRate: 0,
+        avgDurationMs: 100,
+        totalCost: 0,
+        lastObservedAt: null,
+      },
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    const view = toToolMetadataView(legacy as never);
+    expect(view.stats.duration_count).toBe(5);
+    expect(view.stats.avg_duration_ms).toBe(100);
   });
 
   it("renderToolsMetadata wraps tools with version + timestamp", () => {

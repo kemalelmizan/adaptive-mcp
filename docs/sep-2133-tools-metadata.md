@@ -114,6 +114,7 @@ tools:
       invocations: <number>
       failures: <number>
       failure_rate: <number> # 0..1
+      duration_count: <number>  # observations carrying a duration (the avg's divisor)
       avg_duration_ms: <number | null>
       total_cost: <number>
       last_observed_at: <ISO-8601 | null>
@@ -123,6 +124,7 @@ tools:
         invocations: <number>
         failures: <number>
         failure_rate: <number>       # 0..1
+        duration_count: <number>     # observations carrying a duration (the avg's divisor)
         avg_duration_ms: <number | null>
         avg_input_tokens: <number?>  # when token usage is known
         avg_output_tokens: <number?>
