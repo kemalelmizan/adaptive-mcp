@@ -143,6 +143,9 @@ export class Router {
   routeByPosition(sessionId: string, analyzer: GraphAnalyzer): NodeRouting[] {
     const sessionNodes = this.memory.getNodesBySession?.(sessionId) ?? [];
     if (sessionNodes.length === 0) return [];
+    // No models means no advice: the "cheapest" and "lowest-latency" picks would both be
+    // undefined, and a node with `recommendedModel: undefined` violates the return type.
+    if (this.models.length === 0) return [];
 
     const criticalPathIds = new Set(analyzer.getCriticalPath(sessionId).path.map((n) => n.id));
     const cheapest = [...this.models].sort((a, b) => a.costWeight - b.costWeight)[0];
@@ -193,7 +196,10 @@ export class Router {
     // Fast tools (<500ms) can use the cheapest model; slower tools may need a
     // more capable (lower-latency) one. This is a simple, explainable heuristic.
     const allowExpensive = avg >= 500;
-    const candidates = this.models.filter((m) => allowExpensive || m.costWeight <= 1);
+    const affordable = this.models.filter((m) => allowExpensive || m.costWeight <= 1);
+    // "Cheapest" means the cheapest model that exists. A catalog whose cheapest model costs
+    // more than baseline matched nothing here and produced no recommendation at all.
+    const candidates = affordable.length > 0 ? affordable : [...this.models];
     candidates.sort((a, b) =>
       allowExpensive ? a.latencyWeight - b.latencyWeight : a.costWeight - b.costWeight,
     );

@@ -78,6 +78,22 @@ describe("@adaptivemcp/routing", () => {
     expect(model?.payload).toEqual({ model: "gpt-5-mini" });
   });
 
+  it("still recommends the cheapest model when every model costs more than baseline", () => {
+    // The fast-tool branch filtered to `costWeight <= 1`; a catalog whose cheapest model sits
+    // above baseline matched nothing, and routing silently emitted no recommendation at all.
+    record(store, "search_customer", { calls: 40, failRate: 0, durationMs: 50, cost: 0.0003 });
+    router = new Router({
+      memory: store,
+      models: [{ id: "pricey", costWeight: 2, latencyWeight: 1 }],
+    });
+    router.routeTool("search_customer");
+
+    const model = store
+      .getTool("search_customer")
+      ?.recommendations.find((r) => r.type === "model");
+    expect(model?.payload).toEqual({ model: "pricey" });
+  });
+
   it("may upgrade model for slow tools", () => {
     record(store, "deploy_service", { calls: 40, failRate: 0, durationMs: 900, cost: 0.0021 });
     router = new Router({ memory: store });
@@ -171,6 +187,15 @@ describe("@adaptivemcp/routing", () => {
       expect(branchRouting?.recommendedModel.id).toBe("gpt-5"); // lowest latencyWeight (0.6) among defaults
       expect(leafRouting?.position).toBe("leaf");
       expect(leafRouting?.recommendedModel.id).toBe("gpt-5-mini"); // lowest costWeight (1) among defaults
+    });
+
+    it("returns no advice when no models are configured", () => {
+      // With an empty list both picks are undefined; a node with `recommendedModel: undefined`
+      // would break the declared return type and give the caller nothing usable.
+      store.recordExecutionNode(node({ id: "leaf", toolName: "leaf_tool" }));
+      router = new Router({ memory: store, models: [] });
+
+      expect(router.routeByPosition("s1", new GraphAnalyzer(store))).toEqual([]);
     });
 
     it("returns an empty array for a session with no recorded nodes", () => {
