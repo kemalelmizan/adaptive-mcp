@@ -54,6 +54,22 @@ describe("@adaptivemcp/orchestration", () => {
     expect(retry.maxAttempts).toBe(6);
   });
 
+  it("never reduces a configured policy: flakiness adds attempts, it does not take them away", () => {
+    // `Math.min(6, 10 + extra)` handed a 30%-failure tool 6 attempts when the host configured
+    // 10 — the ceiling for the default policy was acting as a downgrade.
+    record(store, "deploy_service", 0.3, 40);
+    orchestrator = new Orchestrator({
+      memory: store,
+      defaultPolicy: { maxAttempts: 10, baseDelayMs: 50, enabled: true },
+    });
+    orchestrator.planTool("deploy_service");
+    const rec = store.getTool("deploy_service")?.recommendations.find((r) => r.type === "workflow");
+    const retry = (rec?.payload as { retry: { maxAttempts: number } }).retry;
+
+    expect(retry.maxAttempts).toBe(10);
+    expect(retry.maxAttempts).toBeGreaterThanOrEqual(10);
+  });
+
   it("writes no workflow recommendation for healthy tools", () => {
     record(store, "search_customer", 0, 40);
     orchestrator = new Orchestrator({ memory: store });

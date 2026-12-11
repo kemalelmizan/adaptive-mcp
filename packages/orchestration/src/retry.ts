@@ -76,12 +76,19 @@ export class Orchestrator {
     }
   }
 
-  /** Scale retry attempts up with the failure rate (capped by the default). */
+  /**
+   * Scale retry attempts up with the failure rate.
+   *
+   * The 6-attempt ceiling is for the default policy. A host that configured more must not have
+   * it *reduced* by flakiness — `Math.min(6, 10 + 2)` used to hand a 30%-failure tool 6 attempts
+   * when the caller asked for 10. The ceiling applies to the scaling, never as a downgrade.
+   */
   private policyFor(failureRate: number): RetryPolicy {
     const extra = Math.round(failureRate * 5); // up to +5 attempts at 100% failure
+    const scaled = Math.min(6, this.defaultPolicy.maxAttempts + extra);
     return {
       ...this.defaultPolicy,
-      maxAttempts: Math.min(6, this.defaultPolicy.maxAttempts + extra),
+      maxAttempts: Math.max(this.defaultPolicy.maxAttempts, scaled),
     };
   }
 }
