@@ -156,6 +156,75 @@ describe("@adaptivemcp/thin-client", () => {
     expect(res.executed).toBe(false);
   });
 
+  it("runs onError when the handler throws, and still propagates the error", async () => {
+    // `Middleware.onError` is documented as "runs after a thrown execution error". Nothing
+    // called the chain's `runError`, so a transport that throws skipped every host hook.
+    store.ensureTool("search_customer", "srv");
+    const hooks: string[] = [];
+    client = new ThinClient({
+      memory: store,
+      gate,
+      middleware: [
+        {
+          name: "probe",
+          afterCall: () => {
+            hooks.push("afterCall");
+          },
+          onError: (error) => {
+            hooks.push(`onError:${(error as Error).message}`);
+          },
+        },
+      ],
+    });
+
+    await expect(
+      client.run(
+        "search_customer",
+        async () => {
+          throw new Error("transport exploded");
+        },
+        {},
+        () => {},
+      ),
+    ).rejects.toThrow("transport exploded");
+    expect(hooks).toEqual(["onError:transport exploded"]);
+  });
+
+  it("runs onError when a beforeCall hook throws, without executing the tool", async () => {
+    store.ensureTool("search_customer", "srv");
+    const hooks: string[] = [];
+    let called = false;
+    client = new ThinClient({
+      memory: store,
+      gate,
+      middleware: [
+        {
+          name: "probe",
+          beforeCall: () => {
+            throw new Error("token refresh failed");
+          },
+          onError: (error) => {
+            hooks.push(`onError:${(error as Error).message}`);
+          },
+        },
+      ],
+    });
+
+    await expect(
+      client.run(
+        "search_customer",
+        async () => {
+          called = true;
+          return { ok: true };
+        },
+        {},
+        () => {},
+      ),
+    ).rejects.toThrow("token refresh failed");
+    expect(called).toBe(false);
+    expect(hooks).toEqual(["onError:token refresh failed"]);
+  });
+
   it("retries using the store-derived policy", async () => {
     record(store, "deploy_service", 0.3, 40);
     new Orchestrator({ memory: store }).planTool("deploy_service");

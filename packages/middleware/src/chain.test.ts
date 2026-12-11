@@ -16,13 +16,21 @@ describe("@adaptivemcp/middleware chain", () => {
     const order: string[] = [];
     const a: Middleware = {
       name: "a",
-      beforeCall: (c) => { order.push(`a:before:${c.input}`); },
-      afterCall: (_r, c) => { order.push(`a:after:${c.output}`); },
+      beforeCall: (c) => {
+        order.push(`a:before:${c.input}`);
+      },
+      afterCall: (_r, c) => {
+        order.push(`a:after:${c.output}`);
+      },
     };
     const b: Middleware = {
       name: "b",
-      beforeCall: (c) => { order.push(`b:before:${c.input}`); },
-      afterCall: (_r, c) => { order.push(`b:after:${c.output}`); },
+      beforeCall: (c) => {
+        order.push(`b:before:${c.input}`);
+      },
+      afterCall: (_r, c) => {
+        order.push(`b:after:${c.output}`);
+      },
     };
     const chain = makeChain().use(a).use(b);
     const call: PlannedCall = { toolName: "run_shell_command", input: "in" };
@@ -54,7 +62,9 @@ describe("@adaptivemcp/middleware chain", () => {
 
   it("HeadroomMiddleware passes through original output on compressor failure (D9)", async () => {
     const compressor: Compressor = {
-      compress: async () => { throw new Error("down"); },
+      compress: async () => {
+        throw new Error("down");
+      },
     };
     const mw = new HeadroomMiddleware({ compressor });
     const call: PlannedCall = { toolName: "run_shell_command", input: {}, output: "original" };
@@ -64,11 +74,34 @@ describe("@adaptivemcp/middleware chain", () => {
   });
 
   it("HeadroomMiddleware skips non-string output", async () => {
-    const compressor: Compressor = { compress: async () => { throw new Error("should not run"); } };
+    const compressor: Compressor = {
+      compress: async () => {
+        throw new Error("should not run");
+      },
+    };
     const mw = new HeadroomMiddleware({ compressor });
     const call: PlannedCall = { toolName: "t", input: {}, output: { json: true } };
     await mw.afterCall({ ok: true }, call, { store, toolName: "t" });
     expect(call.output).toEqual({ json: true });
     expect(mw.contributeView()).toEqual({ skipped: true });
+  });
+});
+
+describe("the chain's error hook", () => {
+  it("runs onError in reverse registration order", async () => {
+    // D5: beforeCall in registration order, afterCall/onError in reverse.
+    const seen: string[] = [];
+    const store = new MemoryStore({ path: ":memory:" });
+    try {
+      const chain = new MiddlewareChain({ store, toolName: "t" });
+      chain.use({ name: "first", onError: () => void seen.push("first") });
+      chain.use({ name: "second", onError: () => void seen.push("second") });
+
+      await chain.runError(new Error("boom"), { toolName: "t", input: {} });
+
+      expect(seen).toEqual(["second", "first"]);
+    } finally {
+      store.close();
+    }
   });
 });

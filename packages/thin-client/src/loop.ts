@@ -200,36 +200,44 @@ export class ThinClient {
       output?: unknown;
       attempts?: number;
     }> => {
-      await this.chain.runBefore(call);
+      try {
+        await this.chain.runBefore(call);
 
-      if (this.graphTracking) {
-        await this.graphTracking.beforeCall(call);
-      }
-
-      const policy = this.retryPolicyFor(toolName, serverName);
-      const result = await this.executeWithRetry(handler, call, policy);
-      call.output = result.output;
-      await this.chain.runAfter(result, call);
-
-      if (this.graphTracking) {
-        const callResult: CallResult = { ok: result.ok, error: result.error };
-        if (result.ok) {
-          await this.graphTracking.afterCall(callResult, call);
-        } else {
-          await this.graphTracking.onError(new Error(result.error ?? "Unknown error"));
+        if (this.graphTracking) {
+          await this.graphTracking.beforeCall(call);
         }
-      }
 
-      record(result.ok, result.error, call.output);
+        const policy = this.retryPolicyFor(toolName, serverName);
+        const result = await this.executeWithRetry(handler, call, policy);
+        call.output = result.output;
+        await this.chain.runAfter(result, call);
 
-      if (this.samplingAdvisor) {
-        const rec = this.samplingAdvisor.advise(toolName, serverName);
-        if (rec && this.onSamplingRecommendation) {
-          await this.onSamplingRecommendation(rec, { toolName, serverName });
+        if (this.graphTracking) {
+          const callResult: CallResult = { ok: result.ok, error: result.error };
+          if (result.ok) {
+            await this.graphTracking.afterCall(callResult, call);
+          } else {
+            await this.graphTracking.onError(new Error(result.error ?? "Unknown error"));
+          }
         }
-      }
 
-      return { decision, executed: true, output: call.output, attempts: result.attempts };
+        record(result.ok, result.error, call.output);
+
+        if (this.samplingAdvisor) {
+          const rec = this.samplingAdvisor.advise(toolName, serverName);
+          if (rec && this.onSamplingRecommendation) {
+            await this.onSamplingRecommendation(rec, { toolName, serverName });
+          }
+        }
+
+        return { decision, executed: true, output: call.output, attempts: result.attempts };
+      } catch (error) {
+        // `onError` is documented as "runs after a thrown execution error", and nothing called
+        // it: a transport that throws, or a `beforeCall` that cannot refresh a token, skipped
+        // every host hook. The hooks observe the error; it still propagates.
+        await this.chain.runError(error, call);
+        throw error;
+      }
     };
 
     return this.graphTracking ? this.graphTracking.runInContext(runOnce) : runOnce();
