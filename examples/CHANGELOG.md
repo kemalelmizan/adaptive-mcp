@@ -1,5 +1,12 @@
 # @adaptivemcp/examples
 
+## 0.0.25
+
+### Patch Changes
+
+- Updated dependencies [75368c1]
+  - @adaptivemcp/telemetry@0.1.12
+
 ## 0.0.24
 
 ### Patch Changes
