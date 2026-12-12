@@ -346,6 +346,26 @@ constraint does not fix retrieval, it just changes the failure text.)
   selection policy that ignores the model it serves is _worse_ than no policy, which is
   why ADR-005 puts measurement before retrieval.
 
+## Deciding from the tables
+
+The benchmark exists to answer one conditional question — does adaptive selection (or
+model-aware representation) earn its place? — and the answer is recorded in
+[ADR-005](../../docs/adr/005-context-orchestration.md): **no, and the phase is closed.**
+What the tables do support is narrower and worth using:
+
+| Question                          | Answer from the tables                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Should selection be learned?      | No. `adaptive-select` ties `progressive` and pollutes more; retention loses on the capable model. The lexical ranking is already right on this corpus.                                                                                                                                                                                                                                                                                    |
+| Should bodies be compacted?       | Only to save tokens. `compiled` is ~3% cheaper at identical accuracy; it does not fix extraction.                                                                                                                                                                                                                                                                                                                                         |
+| Should the index carry summaries? | **Opt-in, not default.** A bare-id index is a third of the prompt at equal deterministic accuracy, and it matched `progressive`'s pass count on the capable model in the latest run (11/11; an earlier snapshot had 10/11, a ±1 swing). It stays opt-in because the deterministic reader is an oracle — it cannot measure whether a model can _choose_ what to read from ids alone — and the small model gains nothing (8/11 either way). |
+| Should answers be constrained?    | No. `--strict` costs the capable model tasks; the explanation is the reasoning.                                                                                                                                                                                                                                                                                                                                                           |
+| Which retention policy?           | Neither, universally. Route on the declared model profile: retention helps the small model, freshness helps the capable one, and "load everything" wins the small model when the corpus fits the declared window.                                                                                                                                                                                                                         |
+
+A strategy change here is a measurement, not a recommendation to ship: the tables describe
+what each shape costs and buys on _this_ pack. Re-open the question only with a corpus that
+breaks the lexical ranking (several plausible matches per question, top-k over budget, or a
+second hidden hop) — more documents on this one add precision nobody is acting on.
+
 ## Caveats
 
 10 tasks, one corpus, one run per model, temperature 0. The matcher is exact

@@ -109,22 +109,44 @@ Tracked in the `Context orchestration` milestone of each repo.
    ([adaptive-mcp#71](https://github.com/kemalelmizan/adaptive-mcp/issues/71)).
 3. **P2** — adaptive selection (an advisor over context metric cells) and
    model-aware representation, each only if the benchmark shows headroom.
-   **Measured 2026-11-06: neither does, and P2 is deliberately unscheduled.**
-   - _Selection_ (`adaptive-select`, `adaptive-cold`, `adaptive-warm` over the
-     store's edges/telemetry/pins) ties progressive without retention and pollutes
-     more (10/10, 1.4 vs 1.3 reads, 0.20 vs 0.15 pollution); with a session working
-     set it scores 9/10 at 299 tokens against progressive's 10/10 at 249. With a
-     model the gap widens: 8/10 (Qwen3-Coder-30B) and 7/10 (Qwen3-8B) against 10/10
-     and 8/10.
+   **Closed 2026-12-13: measured, no headroom; kept as the record, not a work item.**
+   The condition this phase set for itself was not met, and each follow-up experiment
+   narrowed the conclusion rather than reversing it:
+   - _Selection_ (`adaptive-select`, `adaptive-cold`, `adaptive-warm` over the store's
+     edges/telemetry/pins) ties progressive without retention and pollutes more
+     (1.4 vs 1.3 reads, 0.20 vs 0.15 pollution); with a session working set it loses
+     (9/10 at 299 tokens against 10/10 at 249). The lexical ranking was already the
+     right ranking on this corpus, so re-ordering by learned signals only perturbs ties.
    - _Representation_ (`compiled`: the same selection, rendered to its fact-bearing
-     sentences — 83% of the body characters) buys tokens and no accuracy: 10/10 at
-     241 on the 30B and 8/10 at 241 on the 8B, identical pass counts to progressive
-     for ~3% fewer tokens. The 8B's extraction failures are unchanged in number and
-     visible in their shape: it copies **index lines** (`"- constraint-eu"`,
-     `"Retention policy"`), not body prose. Compacting bodies changed what it echoed,
-     not whether it echoed.
+     sentences) buys tokens, not accuracy — identical pass counts for ~3% fewer tokens.
+     Its misses located the real failure: the model copies **index lines**, not body
+     prose, so the lever is the index shape, not the body volume.
+   - _Index shape_ is the one measured win: a bare-id index (no summaries) costs a third
+     of the prompt at equal deterministic accuracy, and matches the summary index's pass
+     count on the capable model in the latest run (11/11 at 124 vs 365 tokens; an earlier
+     snapshot had 10/11 — the same one-task build-to-build swing the other rows show).
+     It is an **opt-in**, not a new default: the deterministic reader is an oracle, so it
+     cannot measure whether a model can _choose_ what to read from ids alone, and the small
+     model gains nothing from it (8/11 either way).
+   - _Answer constraints backfire_ (capable model 11/11 → 9/11 under `--strict`): the
+     explanation was carrying the reasoning.
+   - _Routing on capability_ replaced "one best policy": a limited profile with a corpus
+     that fits its declared window loads everything (+1 task on the small model), and
+     that arm is bounded by the budget the host passes. It is routing on what the host
+     declares, not learned selection, so it does not reopen P2.
+   - The second-hop pack also exposed a record defect rather than a strategy one:
+     `context_edges` lost the declared pointer order, so following them gave alphabetical
+     order. Fixed with the `ordinal` column (migration 9); a host that follows stored
+     edges is the reason the shape matters.
 
-   So the condition this phase set for itself is unmet, and the recorded next
-   experiment is a different one: if extraction is the bottleneck, the lever is the
-   index and the instruction, not the volume of the body. Tables:
+   **Reopen only with a new argument**, not more documents on this corpus: (1) vocabulary
+   overlap where several documents are plausible matches per question, so the lexical
+   ranking is demonstrably wrong; (2) enough documents that top-k exceeds a budget;
+   (3) a second hidden hop where edge order beats term order; or (4) a cheaper selection
+   signal. The small-model extraction failure is a model-and-answer-format problem, not
+   a selection one, and belongs to the host rather than this record.
+
+   There is no shipped selector flag: the bench is the runnable reference implementation
+   of every shape above, and the table is pinned cell for cell by `deterministic.test.ts`,
+   so the guidance here cannot drift from the measurement. Tables:
    [`examples/context-bench`](../examples/context-bench/README.md).
