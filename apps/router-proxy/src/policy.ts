@@ -50,7 +50,10 @@ export const explicitPolicy: RoutePolicy = (request, config) => {
   if (model && model.policy === "auto") {
     return { backend: config.defaultBackend, reason: "auto: no learned recommendation yet" };
   }
-  return { backend: config.defaultBackend, reason: `unknown model ${JSON.stringify(request.model)}` };
+  return {
+    backend: config.defaultBackend,
+    reason: `unknown model ${JSON.stringify(request.model)}`,
+  };
 };
 
 /** The configured virtual model for an id, with or without its `provider/` prefix. */

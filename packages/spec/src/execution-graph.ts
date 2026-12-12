@@ -59,7 +59,10 @@ export interface BuildExecutionGraphOptions {
  * very output, so callers compute it over the returned object and assign it
  * afterward (see `ExtensionController.buildExecutionGraphDocument`).
  */
-export function buildExecutionGraph(nodes: ExecutionNode[], opts: BuildExecutionGraphOptions): ExecutionGraphResource {
+export function buildExecutionGraph(
+  nodes: ExecutionNode[],
+  opts: BuildExecutionGraphOptions,
+): ExecutionGraphResource {
   const renderedNodes = nodes.map((n) => ({
     id: n.id,
     tool: n.toolName,

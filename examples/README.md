@@ -116,7 +116,9 @@ export async function startServer(dbPath?: string, yamlPath?: string) {
     "dev.adaptivemcp/tools-metadata",
     { title: "Adaptive MCP Tools Metadata", mimeType: "application/yaml" },
     async (uri) => ({
-      contents: [{ uri: uri.href, mimeType: "application/yaml", text: runtime.extension.resourceText() }],
+      contents: [
+        { uri: uri.href, mimeType: "application/yaml", text: runtime.extension.resourceText() },
+      ],
     }),
   );
 
@@ -149,7 +151,7 @@ This walkthrough's client is deliberately "dumb": it doesn't consult any
 Adaptive MCP package at all, just the plain MCP SDK. (`examples/src/client.ts`
 also exports a `runLocalLoop()` that uses `AdaptiveRuntime` standalone — that's
 Walkthrough 3, not this one, and it isn't "the client's" logic.) A client that
-actually *acts* on the adaptive signal — gating on approval, retrying per the
+actually _acts_ on the adaptive signal — gating on approval, retrying per the
 learned policy — would drive its calls through `@adaptivemcp/thin-client`'s
 `ThinClient` instead; see `dist/scenarios/adaptive.js`.
 
@@ -173,7 +175,10 @@ export async function runClient() {
   for (let i = 0; i < 5; i++) {
     await client.callTool({ name: "search_customer", arguments: { customerId: `c-${i}` } });
   }
-  await client.callTool({ name: "deploy_service", arguments: { environment: "prod", version: "1.0.0" } });
+  await client.callTool({
+    name: "deploy_service",
+    arguments: { environment: "prod", version: "1.0.0" },
+  });
 
   const res = await client.readResource({ uri: "dev.adaptivemcp/tools-metadata" });
   const text = (res.contents[0] as { text: string }).text;
@@ -203,18 +208,18 @@ you can watch the loop without spawning a server. Its public surface is:
 ```ts
 // @adaptivemcp/runtime — AdaptiveRuntime (abridged)
 export class AdaptiveRuntime {
-  readonly memory: Store;               // @adaptivemcp/memory: SQLite store
+  readonly memory: Store; // @adaptivemcp/memory: SQLite store
   readonly telemetry: TelemetryRecorder; // @adaptivemcp/telemetry
-  readonly evaluator: Evaluator;         // @adaptivemcp/evaluation
-  readonly extension: ExtensionController;// @adaptivemcp/extension
-  readonly router: Router;               // @adaptivemcp/routing
-  readonly orchestrator: Orchestrator;   // @adaptivemcp/orchestration
-  readonly approval: ApprovalGate;       // @adaptivemcp/approval
+  readonly evaluator: Evaluator; // @adaptivemcp/evaluation
+  readonly extension: ExtensionController; // @adaptivemcp/extension
+  readonly router: Router; // @adaptivemcp/routing
+  readonly orchestrator: Orchestrator; // @adaptivemcp/orchestration
+  readonly approval: ApprovalGate; // @adaptivemcp/approval
 
   observeCompleted(input) {
-    this.telemetry.complete(/* … */);    // event → MemoryStore
-    this.evaluator.evaluateAll();        // store stats → insights → store
-    this.extension.sync();               // store → tools-metadata.yaml
+    this.telemetry.complete(/* … */); // event → MemoryStore
+    this.evaluator.evaluateAll(); // store stats → insights → store
+    this.extension.sync(); // store → tools-metadata.yaml
   }
   // Routing + orchestration are explicit passes you call once enough signal
   // has accumulated: router.routeAll(); orchestrator.planAll();
@@ -234,20 +239,20 @@ pnpm quickstart
 Each scenario is a small, focused demo of one or two packages. They write their
 own `tools-metadata.*.yaml` next to them so you can diff the view across phases.
 
-| Script | Packages highlighted | What it shows |
-| --- | --- | --- |
-| `node dist/scenario.js` | spec · memory · telemetry · evaluation · extension | **Improvement over time**: a tool goes healthy → flaky → fixed; the YAML view evolves automatically. |
-| `node dist/scenarios/store.js` | spec · memory · extension | The SQLite store is the store; the YAML is a pure projection. Writes metadata directly to the store. |
-| `node dist/scenarios/insights.js` | telemetry · evaluation · extension | Telemetry folds events into the store; evaluation emits `observed_failure_rate` / `avg_duration_ms` insights as sample size grows. |
-| `node dist/scenarios/annotation.js` | spec · extension | Human `Annotation` (static) vs. learned `Insight` (dynamic) live side by side; only insights move on their own. |
-| `node dist/scenarios/adaptive.js` | routing · orchestration · approval · thin-client | **Full adaptive stack**: model selection + budget, retry policy for flaky tools, the approval gate enforcement hook, and the thin-client loop that consults both. |
-| `node dist/scenarios/execution-graph.js` | spec · memory · graph-analysis · extension | **Execution graph intelligence**: builds a DAG from tool invocations; critical-path, bottleneck, and fan-out/fan-in analysis; failure cascades; per-workflow cost breakdown; workflow pattern detection. |
-| `node dist/scenarios/failure-cascade.js` | graph-analysis · approval | **Failure cascade analysis**: simulates a failure partway through a deployment workflow graph and traces its blast radius, showing how approval recommendations trigger for upstream nodes. |
-| `node dist/scenarios/middleware.js` | middleware · thin-client · mcp-binary | **Middleware plumbing**: explicit `use()` registration and hook ordering, `call.output` mutation, and the YAML `middleware` `contributeView` map — plus `HeadroomMiddleware` (context compression) and `createRtkWrapper` (wraps the [`rtk`](https://rtk-ai.app) CLI as an MCP server). |
-| `node dist/scenarios/cost-optimization.js` | graph-analysis | **Cost attribution**: builds a CI/CD workflow with varying per-tool costs and breaks it down by tool, node, and critical path across multiple runs. |
-| `node dist/scenarios/debugging-deployment.js` | graph-analysis | **Debugging a failed deployment**: causal cascade (root causes vs. symptoms across independent failure chains), anti-pattern detection, and workflow forecasting, with Mermaid/DOT diagram exports of the failed graph. |
-| `node dist/scenarios/sampling-recommendations.js` | routing · thin-client | **Sampling-parameter recommendations**: turns observed failure rates into an advisory `temperature`/`top_p` recommendation that `ThinClient` reads back via `onSamplingRecommendation`. Advisory only — nothing here makes an LLM call. |
-| `node dist/scenarios/decoding-policy.js` | routing | **Decoding policy**: `DecodingAdvisor` picks a backend-agnostic `DecodingProfile` from intent + observed failure rate; `DecodingResolver` separately translates it into concrete backend knobs (OpenAI vs. llama.cpp), composed only by `toDecodingRecommendation`. |
+| Script                                            | Packages highlighted                               | What it shows                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node dist/scenario.js`                           | spec · memory · telemetry · evaluation · extension | **Improvement over time**: a tool goes healthy → flaky → fixed; the YAML view evolves automatically.                                                                                                                                                                                    |
+| `node dist/scenarios/store.js`                    | spec · memory · extension                          | The SQLite store is the store; the YAML is a pure projection. Writes metadata directly to the store.                                                                                                                                                                                    |
+| `node dist/scenarios/insights.js`                 | telemetry · evaluation · extension                 | Telemetry folds events into the store; evaluation emits `observed_failure_rate` / `avg_duration_ms` insights as sample size grows.                                                                                                                                                      |
+| `node dist/scenarios/annotation.js`               | spec · extension                                   | Human `Annotation` (static) vs. learned `Insight` (dynamic) live side by side; only insights move on their own.                                                                                                                                                                         |
+| `node dist/scenarios/adaptive.js`                 | routing · orchestration · approval · thin-client   | **Full adaptive stack**: model selection + budget, retry policy for flaky tools, the approval gate enforcement hook, and the thin-client loop that consults both.                                                                                                                       |
+| `node dist/scenarios/execution-graph.js`          | spec · memory · graph-analysis · extension         | **Execution graph intelligence**: builds a DAG from tool invocations; critical-path, bottleneck, and fan-out/fan-in analysis; failure cascades; per-workflow cost breakdown; workflow pattern detection.                                                                                |
+| `node dist/scenarios/failure-cascade.js`          | graph-analysis · approval                          | **Failure cascade analysis**: simulates a failure partway through a deployment workflow graph and traces its blast radius, showing how approval recommendations trigger for upstream nodes.                                                                                             |
+| `node dist/scenarios/middleware.js`               | middleware · thin-client · mcp-binary              | **Middleware plumbing**: explicit `use()` registration and hook ordering, `call.output` mutation, and the YAML `middleware` `contributeView` map — plus `HeadroomMiddleware` (context compression) and `createRtkWrapper` (wraps the [`rtk`](https://rtk-ai.app) CLI as an MCP server). |
+| `node dist/scenarios/cost-optimization.js`        | graph-analysis                                     | **Cost attribution**: builds a CI/CD workflow with varying per-tool costs and breaks it down by tool, node, and critical path across multiple runs.                                                                                                                                     |
+| `node dist/scenarios/debugging-deployment.js`     | graph-analysis                                     | **Debugging a failed deployment**: causal cascade (root causes vs. symptoms across independent failure chains), anti-pattern detection, and workflow forecasting, with Mermaid/DOT diagram exports of the failed graph.                                                                 |
+| `node dist/scenarios/sampling-recommendations.js` | routing · thin-client                              | **Sampling-parameter recommendations**: turns observed failure rates into an advisory `temperature`/`top_p` recommendation that `ThinClient` reads back via `onSamplingRecommendation`. Advisory only — nothing here makes an LLM call.                                                 |
+| `node dist/scenarios/decoding-policy.js`          | routing                                            | **Decoding policy**: `DecodingAdvisor` picks a backend-agnostic `DecodingProfile` from intent + observed failure rate; `DecodingResolver` separately translates it into concrete backend knobs (OpenAI vs. llama.cpp), composed only by `toDecodingRecommendation`.                     |
 
 Run them all:
 
@@ -280,20 +285,20 @@ These mirror what the scenarios print. Use them to see the schema at a glance.
 
 ## Package map
 
-| Package | Role in the examples |
-| --- | --- |
-| `@adaptivemcp/spec` | Shared types (`ToolRecord`, `Annotation`, `Insight`, `Recommendation`, `ToolStats`) and the `dev.adaptivemcp/` extension namespace. |
-| `@adaptivemcp/memory` | `MemoryStore` over `node:sqlite`, the store. `setAnnotation` / `addInsight` / `addRecommendation` / `recordExecution`. |
-| `@adaptivemcp/telemetry` | `TelemetryRecorder` + `MemoryBackedTelemetryStore` fold every execution event into the store. |
-| `@adaptivemcp/evaluation` | `Evaluator` reads store stats and writes derived `Insight`s once a confidence threshold is met. |
-| `@adaptivemcp/extension` | `ExtensionController` renders the store to `tools-metadata.yaml` and exposes it as an MCP resource. |
-| `@adaptivemcp/routing` | `Router` writes `model` (cheapest model meeting observed latency/failure) and `routing` (budget warning) recommendations into the store. |
-| `@adaptivemcp/orchestration` | `Orchestrator` writes a `workflow` recommendation with a retry policy scaled to the observed failure rate. |
-| `@adaptivemcp/approval` | `ApprovalGate` is the enforcement hook: `gate()` returns `allow` / `require_confirmation` / `deny` from the annotation risk + learned failure rate, and records an `approval` recommendation. |
-| `@adaptivemcp/thin-client` | `ThinClient` runs the client-side loop: consults the approval gate, then executes with the store-derived retry policy. |
-| `@adaptivemcp/graph-analysis` | `GraphAnalyzer` computes critical path, bottlenecks, fan-out/fan-in, failure cascades, anti-patterns, and cost breakdowns over the execution DAG. |
-| `@adaptivemcp/middleware` | `MiddlewareChain` runs pluggable hooks (`beforeCall`/`afterCall`/`onError`/`contributeView`), including `HeadroomMiddleware` for context compression. |
-| `@adaptivemcp/mcp-binary` | `createRtkWrapper` wraps an existing CLI binary (e.g. `rtk`) as an MCP server over stdio. |
+| Package                       | Role in the examples                                                                                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@adaptivemcp/spec`           | Shared types (`ToolRecord`, `Annotation`, `Insight`, `Recommendation`, `ToolStats`) and the `dev.adaptivemcp/` extension namespace.                                                           |
+| `@adaptivemcp/memory`         | `MemoryStore` over `node:sqlite`, the store. `setAnnotation` / `addInsight` / `addRecommendation` / `recordExecution`.                                                                        |
+| `@adaptivemcp/telemetry`      | `TelemetryRecorder` + `MemoryBackedTelemetryStore` fold every execution event into the store.                                                                                                 |
+| `@adaptivemcp/evaluation`     | `Evaluator` reads store stats and writes derived `Insight`s once a confidence threshold is met.                                                                                               |
+| `@adaptivemcp/extension`      | `ExtensionController` renders the store to `tools-metadata.yaml` and exposes it as an MCP resource.                                                                                           |
+| `@adaptivemcp/routing`        | `Router` writes `model` (cheapest model meeting observed latency/failure) and `routing` (budget warning) recommendations into the store.                                                      |
+| `@adaptivemcp/orchestration`  | `Orchestrator` writes a `workflow` recommendation with a retry policy scaled to the observed failure rate.                                                                                    |
+| `@adaptivemcp/approval`       | `ApprovalGate` is the enforcement hook: `gate()` returns `allow` / `require_confirmation` / `deny` from the annotation risk + learned failure rate, and records an `approval` recommendation. |
+| `@adaptivemcp/thin-client`    | `ThinClient` runs the client-side loop: consults the approval gate, then executes with the store-derived retry policy.                                                                        |
+| `@adaptivemcp/graph-analysis` | `GraphAnalyzer` computes critical path, bottlenecks, fan-out/fan-in, failure cascades, anti-patterns, and cost breakdowns over the execution DAG.                                             |
+| `@adaptivemcp/middleware`     | `MiddlewareChain` runs pluggable hooks (`beforeCall`/`afterCall`/`onError`/`contributeView`), including `HeadroomMiddleware` for context compression.                                         |
+| `@adaptivemcp/mcp-binary`     | `createRtkWrapper` wraps an existing CLI binary (e.g. `rtk`) as an MCP server over stdio.                                                                                                     |
 
 > The four packages above are exercised by `dist/scenarios/adaptive.js`. The
 > graph/middleware/binary packages are exercised by `dist/scenarios/execution-graph.js`,

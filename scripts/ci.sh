@@ -13,9 +13,7 @@ cd "$(dirname "$0")/.."
 run_verify() {
   pnpm install --frozen-lockfile
   pnpm lint
-  # Scoped on purpose: the committed tree predates prettier's current markdown and
-  # argument-wrapping output, so a repository-wide check cannot pass (#49). This requires new
-  # files, and files already clean at the merge base, to stay clean.
+  # The tree was normalized once and prettier is pinned, so this is repo-wide (#49).
   pnpm format:check
   pnpm typecheck
   pnpm docs:check

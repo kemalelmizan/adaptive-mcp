@@ -66,9 +66,7 @@ export class ApprovalGate {
     // qualified pattern matched nothing at all.
     const names = serverName === undefined ? [toolName] : [toolName, `${serverName}/${toolName}`];
     if (
-      this.policy.denyTools.some((pattern) =>
-        names.some((name) => this.matchGlob(pattern, name)),
-      )
+      this.policy.denyTools.some((pattern) => names.some((name) => this.matchGlob(pattern, name)))
     ) {
       this.recordBoundary(toolName, "deny", serverName);
       return "deny";
@@ -98,9 +96,9 @@ export class ApprovalGate {
   private matchGlob(pattern: string, toolName: string): boolean {
     // Escape special regex characters except * and ?
     const regexPattern = pattern
-      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*/g, '.*')
-      .replace(/\?/g, '.');
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*")
+      .replace(/\?/g, ".");
     return new RegExp(`^${regexPattern}$`).test(toolName);
   }
 

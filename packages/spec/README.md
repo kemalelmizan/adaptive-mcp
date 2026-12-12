@@ -21,18 +21,18 @@ consume the published types).
 
 ## What's inside
 
-| Export | Purpose |
-| --- | --- |
-| `EXTENSION_NAMESPACE` | `"dev.adaptivemcp/"`: the reversed-domain namespace. |
-| `TOOLS_METADATA_EXTENSION` | `"dev.adaptivemcp/tools-metadata"`: the single proposed MCP extension (SEP-2133) resource identifier. |
-| `PACKAGE_IDENTIFIERS` | Internal reversed-domain identifiers for client-side packages (namespacing only, not advertised as extensions). |
-| `isExtensionIdentifier(value)` | Predicate: does a string start with `dev.adaptivemcp/`? |
-| `packageIdentifier(name)` | Resolve an internal package identifier by name. |
-| `ToolExecutionEvent` | The atomic observation of a tool execution (feeds telemetry, evaluation, memory). |
-| `ToolRecord`, `ToolStats` | The persisted shape of a tool's metadata and observed stats. |
-| `Insight`, `Recommendation`, `Annotation` | Learned / advised / static metadata about a tool. |
-| `createToolEvent(ctx, status, extra?)` | Ergonomic constructor for `ToolExecutionEvent`. |
-| `SPEC_VERSION` | The spec version this package implements. |
+| Export                                    | Purpose                                                                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `EXTENSION_NAMESPACE`                     | `"dev.adaptivemcp/"`: the reversed-domain namespace.                                                            |
+| `TOOLS_METADATA_EXTENSION`                | `"dev.adaptivemcp/tools-metadata"`: the single proposed MCP extension (SEP-2133) resource identifier.           |
+| `PACKAGE_IDENTIFIERS`                     | Internal reversed-domain identifiers for client-side packages (namespacing only, not advertised as extensions). |
+| `isExtensionIdentifier(value)`            | Predicate: does a string start with `dev.adaptivemcp/`?                                                         |
+| `packageIdentifier(name)`                 | Resolve an internal package identifier by name.                                                                 |
+| `ToolExecutionEvent`                      | The atomic observation of a tool execution (feeds telemetry, evaluation, memory).                               |
+| `ToolRecord`, `ToolStats`                 | The persisted shape of a tool's metadata and observed stats.                                                    |
+| `Insight`, `Recommendation`, `Annotation` | Learned / advised / static metadata about a tool.                                                               |
+| `createToolEvent(ctx, status, extra?)`    | Ergonomic constructor for `ToolExecutionEvent`.                                                                 |
+| `SPEC_VERSION`                            | The spec version this package implements.                                                                       |
 
 ## Example
 
@@ -47,11 +47,10 @@ import {
 console.log(TOOLS_METADATA_EXTENSION); // "dev.adaptivemcp/tools-metadata"
 console.log(isExtensionIdentifier("dev.adaptivemcp/tools-metadata")); // true
 
-const event = createToolEvent(
-  { toolName: "deploy_service", serverName: "ci" },
-  "completed",
-  { durationMs: 1200, model: "gpt-5-mini" },
-);
+const event = createToolEvent({ toolName: "deploy_service", serverName: "ci" }, "completed", {
+  durationMs: 1200,
+  model: "gpt-5-mini",
+});
 ```
 
 ## Relationship to MCP

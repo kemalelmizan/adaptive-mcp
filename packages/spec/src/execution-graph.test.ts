@@ -27,7 +27,12 @@ describe("@adaptivemcp/spec buildExecutionGraph", () => {
     expect(doc.workflow_id).toBe("wf1");
     expect(doc.etag).toBe(""); // computed by the caller, not this pure builder
     expect(doc.nodes).toHaveLength(2);
-    expect(doc.nodes[0]).toMatchObject({ id: "root", tool: "tool", duration_ms: 100, model: "gpt-5" });
+    expect(doc.nodes[0]).toMatchObject({
+      id: "root",
+      tool: "tool",
+      duration_ms: 100,
+      model: "gpt-5",
+    });
     expect(doc.nodes[1]).toMatchObject({ id: "a", parent: "root", cost: 0.01 });
     expect(doc.edges).toEqual([{ from: "root", to: "a" }]);
     expect(doc.next_cursor).toBeUndefined();
@@ -39,7 +44,11 @@ describe("@adaptivemcp/spec buildExecutionGraph", () => {
   });
 
   it("carries an explicit nextCursor through to next_cursor", () => {
-    const doc = buildExecutionGraph([node({ id: "root" })], { version: "1.0", sessionId: "s1", nextCursor: "root" });
+    const doc = buildExecutionGraph([node({ id: "root" })], {
+      version: "1.0",
+      sessionId: "s1",
+      nextCursor: "root",
+    });
     expect(doc.next_cursor).toBe("root");
   });
 

@@ -31,22 +31,22 @@ const controller = new ExtensionController({
 });
 
 // After telemetry/evaluation have populated the store:
-const doc = controller.sync();        // recompute + write yamlPath (if set)
+const doc = controller.sync(); // recompute + write yamlPath (if set)
 const yaml = controller.resourceText(); // the YAML string for the MCP resource
-const uri = controller.resourceUri();   // "dev.adaptivemcp/tools-metadata"
+const uri = controller.resourceUri(); // "dev.adaptivemcp/tools-metadata"
 
 console.log(uri === TOOLS_METADATA_EXTENSION); // true
 ```
 
 ## API
 
-| Method | Purpose |
-| --- | --- |
-| `sync()` | Recompute the YAML view from the store; write to `yamlPath` if configured. Returns the document. |
-| `view()` | Read the current view without writing to disk. |
-| `resourceUri()` | The stable `dev.adaptivemcp/tools-metadata` URI. |
-| `resourceText()` | The YAML string served by the MCP resource. |
-| `annotate(toolName, annotation)` | Write a static annotation into the store. |
+| Method                           | Purpose                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `sync()`                         | Recompute the YAML view from the store; write to `yamlPath` if configured. Returns the document. |
+| `view()`                         | Read the current view without writing to disk.                                                   |
+| `resourceUri()`                  | The stable `dev.adaptivemcp/tools-metadata` URI.                                                 |
+| `resourceText()`                 | The YAML string served by the MCP resource.                                                      |
+| `annotate(toolName, annotation)` | Write a static annotation into the store.                                                        |
 
 ## Advertising in `initialize`
 

@@ -35,7 +35,12 @@ export class HeadroomMiddleware implements Middleware {
   private compressor: Compressor;
   private shouldCompress: (call: PlannedCall, ctx: MiddlewareContext) => boolean;
   private compressOptions?: CompressOptions;
-  private lastResult?: { hash?: string; savingsPercent?: number; skipped?: boolean; error?: string };
+  private lastResult?: {
+    hash?: string;
+    savingsPercent?: number;
+    skipped?: boolean;
+    error?: string;
+  };
 
   constructor(options: HeadroomMiddlewareOptions) {
     this.compressor = options.compressor;
@@ -43,11 +48,7 @@ export class HeadroomMiddleware implements Middleware {
     this.compressOptions = options.compressOptions;
   }
 
-  async afterCall(
-    _result: CallResult,
-    call: PlannedCall,
-    ctx: MiddlewareContext,
-  ): Promise<void> {
+  async afterCall(_result: CallResult, call: PlannedCall, ctx: MiddlewareContext): Promise<void> {
     this.lastResult = undefined;
     if (!this.shouldCompress(call, ctx)) {
       this.lastResult = { skipped: true };

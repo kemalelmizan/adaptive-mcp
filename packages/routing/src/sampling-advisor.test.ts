@@ -3,7 +3,11 @@ import { MemoryStore } from "@adaptivemcp/memory";
 import { SamplingAdvisor } from "./sampling-advisor.js";
 import type { ToolExecutionEvent } from "@adaptivemcp/spec";
 
-function record(store: MemoryStore, toolName: string, opts: { calls: number; failRate: number }): void {
+function record(
+  store: MemoryStore,
+  toolName: string,
+  opts: { calls: number; failRate: number },
+): void {
   store.ensureTool(toolName, "srv");
   for (let i = 0; i < opts.calls; i++) {
     const event: ToolExecutionEvent = {
@@ -39,7 +43,9 @@ describe("@adaptivemcp/routing SamplingAdvisor", () => {
     record(store, "search_customer", { calls: 40, failRate: 0 });
     advisor = new SamplingAdvisor({ memory: store });
     advisor.advise("search_customer");
-    expect(store.getTool("search_customer")?.recommendations.some((r) => r.type === "sampling")).toBe(false);
+    expect(
+      store.getTool("search_customer")?.recommendations.some((r) => r.type === "sampling"),
+    ).toBe(false);
   });
 
   it("moderately lowers temperature/top_p for a moderate failure rate", () => {
@@ -54,7 +60,9 @@ describe("@adaptivemcp/routing SamplingAdvisor", () => {
     record(store, "very_flaky_tool", { calls: 40, failRate: 0.25 });
     advisor = new SamplingAdvisor({ memory: store });
     advisor.advise("very_flaky_tool");
-    const rec = store.getTool("very_flaky_tool")?.recommendations.find((r) => r.type === "sampling");
+    const rec = store
+      .getTool("very_flaky_tool")
+      ?.recommendations.find((r) => r.type === "sampling");
     expect(rec?.payload).toEqual({ temperature: 0.2, topP: 0.5 });
   });
 
@@ -63,7 +71,8 @@ describe("@adaptivemcp/routing SamplingAdvisor", () => {
     advisor = new SamplingAdvisor({ memory: store });
     advisor.advise("flaky_tool");
     advisor.advise("flaky_tool");
-    const recs = store.getTool("flaky_tool")?.recommendations.filter((r) => r.type === "sampling") ?? [];
+    const recs =
+      store.getTool("flaky_tool")?.recommendations.filter((r) => r.type === "sampling") ?? [];
     expect(recs).toHaveLength(1);
   });
 
@@ -78,7 +87,10 @@ describe("@adaptivemcp/routing SamplingAdvisor", () => {
 
   it("respects custom thresholds", () => {
     record(store, "tool", { calls: 40, failRate: 0.06 });
-    advisor = new SamplingAdvisor({ memory: store, thresholds: { moderateFailureRate: 0.05, highFailureRate: 0.5 } });
+    advisor = new SamplingAdvisor({
+      memory: store,
+      thresholds: { moderateFailureRate: 0.05, highFailureRate: 0.5 },
+    });
     advisor.advise("tool");
     const rec = store.getTool("tool")?.recommendations.find((r) => r.type === "sampling");
     expect(rec?.payload).toEqual({ temperature: 0.4, topP: 0.7 });

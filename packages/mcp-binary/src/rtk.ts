@@ -113,7 +113,8 @@ export function resolveRtkCommand(command?: string): RtkResolution {
   }
   return {
     status: "missing",
-    detail: "rtk-ai not found on PATH. Install it from https://rtk-ai.app (or set RtkWrapperOptions.command to an explicit path). The rtk middleware will be skipped.",
+    detail:
+      "rtk-ai not found on PATH. Install it from https://rtk-ai.app (or set RtkWrapperOptions.command to an explicit path). The rtk middleware will be skipped.",
   };
 }
 

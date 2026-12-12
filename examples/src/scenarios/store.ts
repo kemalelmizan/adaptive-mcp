@@ -68,7 +68,10 @@ function main(): void {
   // timestamp; the tool content (the actual projection) is identical.
   const a = extension.view().tools;
   const b = extension.view().tools;
-  console.log("view() is a stable projection of the store:", JSON.stringify(a) === JSON.stringify(b));
+  console.log(
+    "view() is a stable projection of the store:",
+    JSON.stringify(a) === JSON.stringify(b),
+  );
 
   memory.close();
 }

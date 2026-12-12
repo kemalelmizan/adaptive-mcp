@@ -35,19 +35,19 @@ export interface OAuthClientConfig {
 
 /**
  * OAuth credential injection middleware.
- * 
+ *
  * This middleware injects OAuth credentials into tool calls by:
  * 1. Checking if the target server requires OAuth
  * 2. Retrieving a valid access token (refreshing if needed)
  * 3. Injecting the token into the call credentials
- * 
+ *
  * Usage:
  * ```typescript
  * const oauthMiddleware = new OAuthMiddleware(memory, {
  *   "github": { clientId: "...", clientSecret: "...", ... },
  *   "google": { clientId: "...", clientSecret: "...", ... },
  * });
- * 
+ *
  * const client = new ThinClient({
  *   memory,
  *   gate: approval,
@@ -57,7 +57,7 @@ export interface OAuthClientConfig {
  */
 export class OAuthMiddleware implements Middleware {
   name = "oauth";
-  
+
   private tokenStore: OAuthTokenStore;
   private clientConfigs: Map<string, OAuthClientConfig>;
   private serverRequiresOAuth: Set<string>;
@@ -68,7 +68,7 @@ export class OAuthMiddleware implements Middleware {
   constructor(
     tokenStore: OAuthTokenStore,
     clientConfigs: Record<string, OAuthClientConfig>,
-    serverRequiresOAuth: string[] = []
+    serverRequiresOAuth: string[] = [],
   ) {
     this.tokenStore = tokenStore;
     this.clientConfigs = new Map(Object.entries(clientConfigs));
@@ -153,9 +153,12 @@ export class OAuthMiddleware implements Middleware {
   }
 
   /** Get a valid access token, refreshing if necessary */
-  private async getValidToken(serverName: string, config: OAuthClientConfig): Promise<OAuthToken | null> {
+  private async getValidToken(
+    serverName: string,
+    config: OAuthClientConfig,
+  ): Promise<OAuthToken | null> {
     const token = await this.tokenStore.getToken(serverName);
-    
+
     if (!token) {
       return null; // No token stored
     }
@@ -174,7 +177,10 @@ export class OAuthMiddleware implements Middleware {
   }
 
   /** Refresh an OAuth token using the refresh token */
-  private async refreshToken(serverName: string, config: OAuthClientConfig): Promise<OAuthToken | null> {
+  private async refreshToken(
+    serverName: string,
+    config: OAuthClientConfig,
+  ): Promise<OAuthToken | null> {
     const token = await this.tokenStore.getToken(serverName);
     if (!token?.refreshToken) {
       return null; // No refresh token available
@@ -185,7 +191,7 @@ export class OAuthMiddleware implements Middleware {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
-          "Authorization": `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`,
+          Authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`,
         },
         body: new URLSearchParams({
           grant_type: "refresh_token",
@@ -265,7 +271,7 @@ export class OAuthMiddleware implements Middleware {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
-        "Authorization": `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`,
+        Authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`,
       },
       body: new URLSearchParams({
         grant_type: "authorization_code",
@@ -318,7 +324,7 @@ export class InMemoryOAuthTokenStore implements OAuthTokenStore {
  */
 export function createOAuthMiddleware(
   clientConfigs: Record<string, OAuthClientConfig>,
-  serverRequiresOAuth: string[] = []
+  serverRequiresOAuth: string[] = [],
 ): OAuthMiddleware {
   const tokenStore = new InMemoryOAuthTokenStore();
   return new OAuthMiddleware(tokenStore, clientConfigs, serverRequiresOAuth);

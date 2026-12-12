@@ -31,17 +31,17 @@ const insights = evaluator.evaluateAll();
 
 ## API
 
-| Method | Purpose |
-| --- | --- |
+| Method                   | Purpose                                                      |
+| ------------------------ | ------------------------------------------------------------ |
 | `evaluateTool(toolName)` | Evaluate a single tool; persist and return derived insights. |
-| `evaluateAll()` | Evaluate every known tool. |
+| `evaluateAll()`          | Evaluate every known tool.                                   |
 
 ### Defaults
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `failureRateThreshold` | `0.1` | Failure rate at/above which a `observed_failure_rate` insight is emitted. |
-| `minInvocations` | `10` | Minimum invocations before a tool is evaluated (avoids low-sample noise). |
+| Option                 | Default | Meaning                                                                   |
+| ---------------------- | ------- | ------------------------------------------------------------------------- |
+| `failureRateThreshold` | `0.1`   | Failure rate at/above which a `observed_failure_rate` insight is emitted. |
+| `minInvocations`       | `10`    | Minimum invocations before a tool is evaluated (avoids low-sample noise). |
 
 Insights emitted: `observed_failure_rate` and `avg_duration_ms`.
 

@@ -221,8 +221,10 @@ describe("router proxy", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-adaptive-route")).toBe("backup");
-    expect(((await response.json()) as { choices: Array<{ message: { content: string } }> }).choices[0]
-      ?.message.content).toBe("from backup");
+    expect(
+      ((await response.json()) as { choices: Array<{ message: { content: string } }> }).choices[0]
+        ?.message.content,
+    ).toBe("from backup");
     expect(primary.requests).toHaveLength(1);
     expect(backup.requests[0]?.body.model).toBe("cloud-large");
   });
@@ -330,8 +332,8 @@ describe("router proxy", () => {
     // Shutdown stops what the proxy started: a model that outlives the router is a
     // resource leak the whole feature exists to prevent.
     await proxy.close();
-    expect(await eventually(async () => !(await listening(`http://127.0.0.1:${port}/health`)))).toBe(
-      true,
-    );
+    expect(
+      await eventually(async () => !(await listening(`http://127.0.0.1:${port}/health`))),
+    ).toBe(true);
   }, 30_000);
 });

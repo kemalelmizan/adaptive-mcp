@@ -123,7 +123,10 @@ export function createApp(config: RouteConfig, options: AppOptions = {}): Server
           log(`[router-proxy] ${name} is unavailable: ${message}`);
           if (last) {
             json(res, 502, {
-              error: { message: `backend ${name} is unavailable: ${message}`, type: "router_error" },
+              error: {
+                message: `backend ${name} is unavailable: ${message}`,
+                type: "router_error",
+              },
             });
             return;
           }
@@ -206,7 +209,11 @@ export function createApp(config: RouteConfig, options: AppOptions = {}): Server
         const data = await Promise.all(
           Object.entries(config.backends).map(async ([name, backend]) => {
             const lifecycle = lifecycles.get(name);
-            const status = lifecycle?.status() ?? { name, state: "external" as const, owned: false };
+            const status = lifecycle?.status() ?? {
+              name,
+              state: "external" as const,
+              owned: false,
+            };
             const state =
               status.state === "stopped" && lifecycle && (await lifecycle.reachable())
                 ? "external"
@@ -227,9 +234,11 @@ export function createApp(config: RouteConfig, options: AppOptions = {}): Server
     };
 
     handle().catch((error: unknown) => {
-      log(`[router-proxy] ${req.method} ${req.url} failed: ${
-        error instanceof Error ? error.message : String(error)
-      }`);
+      log(
+        `[router-proxy] ${req.method} ${req.url} failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
       if (!res.headersSent) {
         json(res, 500, { error: { message: "router proxy failure", type: "router_error" } });
       } else {

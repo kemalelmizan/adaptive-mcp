@@ -15,7 +15,11 @@ function node(overrides: Partial<ExecutionNode> & { id: string }): ExecutionNode
   };
 }
 
-function record(store: MemoryStore, toolName: string, opts: { calls: number; failRate: number; durationMs: number; cost: number }): void {
+function record(
+  store: MemoryStore,
+  toolName: string,
+  opts: { calls: number; failRate: number; durationMs: number; cost: number },
+): void {
   store.ensureTool(toolName, "srv");
   for (let i = 0; i < opts.calls; i++) {
     const event: ToolExecutionEvent = {
@@ -88,9 +92,7 @@ describe("@adaptivemcp/routing", () => {
     });
     router.routeTool("search_customer");
 
-    const model = store
-      .getTool("search_customer")
-      ?.recommendations.find((r) => r.type === "model");
+    const model = store.getTool("search_customer")?.recommendations.find((r) => r.type === "model");
     expect(model?.payload).toEqual({ model: "pricey" });
   });
 
@@ -106,7 +108,9 @@ describe("@adaptivemcp/routing", () => {
     record(store, "deploy_service", { calls: 40, failRate: 0, durationMs: 900, cost: 0.05 });
     router = new Router({ memory: store, budget: { perToolLimit: 2.2 } });
     router.routeTool("deploy_service");
-    const budget = store.getTool("deploy_service")?.recommendations.find((r) => r.type === "routing");
+    const budget = store
+      .getTool("deploy_service")
+      ?.recommendations.find((r) => r.type === "routing");
     expect(budget?.payload).toMatchObject({ status: "approaching_budget" });
   });
 
@@ -157,7 +161,9 @@ describe("@adaptivemcp/routing", () => {
     record(store, "deploy_service", { calls: 40, failRate: 0, durationMs: 900, cost: 0.05 });
     router = new Router({ memory: store, budget: { perToolLimit: 1 } });
     router.routeTool("deploy_service");
-    const budget = store.getTool("deploy_service")?.recommendations.find((r) => r.type === "routing");
+    const budget = store
+      .getTool("deploy_service")
+      ?.recommendations.find((r) => r.type === "routing");
     expect(budget?.payload).toMatchObject({ status: "over_budget" });
   });
 
@@ -173,8 +179,7 @@ describe("@adaptivemcp/routing", () => {
     const recs = store.getTool("read_a", "srv")?.recommendations ?? [];
     const server = recs.find(
       (r) =>
-        r.type === "routing" &&
-        (r.payload as { perServerLimit?: number }).perServerLimit === 0.6,
+        r.type === "routing" && (r.payload as { perServerLimit?: number }).perServerLimit === 0.6,
     );
     expect(server?.payload).toMatchObject({ perServerLimit: 0.6, status: "over_budget" });
     expect((server?.payload as { spent: number }).spent).toBeCloseTo(0.8);
@@ -194,8 +199,7 @@ describe("@adaptivemcp/routing", () => {
       .getTool("read_b", "srv")
       ?.recommendations.find(
         (r) =>
-          r.type === "routing" &&
-          (r.payload as { perServerLimit?: number }).perServerLimit === 1,
+          r.type === "routing" && (r.payload as { perServerLimit?: number }).perServerLimit === 1,
       );
     expect(server?.payload).toMatchObject({ status: "approaching_budget" });
   });
@@ -242,9 +246,32 @@ describe("@adaptivemcp/routing", () => {
   describe("routeByPosition (Phase 10.5)", () => {
     it("gives the leaf the cheapest model and the critical-path node the lowest-latency model", () => {
       // root -> branch (critical path, slow) ; root -> leaf (short, no children)
-      store.recordExecutionNode(node({ id: "root", toolName: "root_tool", durationMs: 10, childrenIds: ["branch", "leaf"] }));
-      store.recordExecutionNode(node({ id: "branch", toolName: "branch_tool", parentId: "root", durationMs: 5000, childrenIds: [] }));
-      store.recordExecutionNode(node({ id: "leaf", toolName: "leaf_tool", parentId: "root", durationMs: 10, childrenIds: [] }));
+      store.recordExecutionNode(
+        node({
+          id: "root",
+          toolName: "root_tool",
+          durationMs: 10,
+          childrenIds: ["branch", "leaf"],
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: "branch",
+          toolName: "branch_tool",
+          parentId: "root",
+          durationMs: 5000,
+          childrenIds: [],
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: "leaf",
+          toolName: "leaf_tool",
+          parentId: "root",
+          durationMs: 10,
+          childrenIds: [],
+        }),
+      );
 
       router = new Router({ memory: store });
       const analyzer = new GraphAnalyzer(store);

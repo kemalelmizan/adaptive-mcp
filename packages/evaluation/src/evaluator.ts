@@ -54,7 +54,7 @@ export class Evaluator {
       getNodesBySession?: (sessionId: string) => ExecutionNode[];
       getRootNodes?: (sessionId: string) => ExecutionNode[];
     };
-    
+
     if (!graphStore.getNodesBySession || !graphStore.getRootNodes) {
       return []; // Graph tracking not enabled
     }
@@ -76,7 +76,7 @@ export class Evaluator {
     // Calculate workflow-level stats
     const totalDuration = root.durationMs ?? 0;
     const totalCost = nodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
-    const failureCount = nodes.filter(n => n.status === "failed").length;
+    const failureCount = nodes.filter((n) => n.status === "failed").length;
 
     // Workflow duration insight
     insights.push({
@@ -125,7 +125,7 @@ export class Evaluator {
           bottleneckTool = node;
         }
       }
-      
+
       if (bottleneckTool && bottleneckTool.durationMs && bottleneckTool.durationMs > 1000) {
         insights.push({
           toolName: workflowId,
@@ -141,7 +141,7 @@ export class Evaluator {
     }
 
     // Fan-out insight
-    const maxFanOut = Math.max(...nodes.map(n => n.childrenIds.length));
+    const maxFanOut = Math.max(...nodes.map((n) => n.childrenIds.length));
     if (maxFanOut > 1) {
       insights.push({
         toolName: workflowId,
@@ -297,15 +297,15 @@ export class Evaluator {
   private detectRepetition(nodes: ExecutionNode[], workflowId: string): Insight[] {
     const insights: Insight[] = [];
     const now = new Date().toISOString();
-    
+
     // Build tool sequence from the graph (topological order)
     const sequence = this.getToolSequence(nodes);
     if (sequence.length < 4) return insights; // Need at least 4 tools for a pattern
-    
+
     // Look for repeated subsequences of length 2-4
     for (let patternLen = 2; patternLen <= 4; patternLen++) {
       const patterns = new Map<string, { count: number; positions: number[] }>();
-      
+
       for (let i = 0; i <= sequence.length - patternLen; i++) {
         const pattern = sequence.slice(i, i + patternLen).join(" -> ");
         const existing = patterns.get(pattern) ?? { count: 0, positions: [] };
@@ -313,9 +313,10 @@ export class Evaluator {
         existing.positions.push(i);
         patterns.set(pattern, existing);
       }
-      
+
       for (const [pattern, data] of patterns) {
-        if (data.count >= 3) { // Repeated at least 3 times
+        if (data.count >= 3) {
+          // Repeated at least 3 times
           insights.push({
             toolName: workflowId,
             serverName: nodes[0]?.serverName,
@@ -329,41 +330,41 @@ export class Evaluator {
         }
       }
     }
-    
+
     return insights;
   }
 
   /** Get tool sequence from graph nodes (topological order) */
   private getToolSequence(nodes: ExecutionNode[]): string[] {
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
-    const roots = nodes.filter(n => !n.parentId);
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const roots = nodes.filter((n) => !n.parentId);
     const sequence: string[] = [];
     const visited = new Set<string>();
-    
+
     function dfs(nodeId: string) {
       if (visited.has(nodeId)) return;
       visited.add(nodeId);
-      
+
       const node = nodeMap.get(nodeId);
       if (!node) return;
-      
+
       sequence.push(node.toolName);
       for (const childId of node.childrenIds) {
         dfs(childId);
       }
     }
-    
+
     for (const root of roots) {
       dfs(root.id);
     }
-    
+
     return sequence;
   }
 
   private findCriticalPath(nodes: ExecutionNode[]): ExecutionNode[] {
-    const nodeMap = new Map(nodes.map(n => [n.id, n]));
-    const roots = nodes.filter(n => !n.parentId);
-    
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const roots = nodes.filter((n) => !n.parentId);
+
     let maxDuration = 0;
     let criticalPath: ExecutionNode[] = [];
 
@@ -447,18 +448,23 @@ export class Evaluator {
     if (stats.totalCost > 0 && stats.invocations >= this.minInvocations * 2) {
       const avgCost = stats.totalCost / stats.invocations;
       // Check if we have a previous cost baseline in insights
-      const costInsight = record.insights.find(i => i.key === "avg_cost_per_invocation");
+      const costInsight = record.insights.find((i) => i.key === "avg_cost_per_invocation");
       // A baseline of 0 makes the ratio undefined, not infinite: "from 0 to x" is not a
       // percentage change. Without the guard `Infinity` reaches the store, and a JSON column
       // turns it into `null` — an insight that claims a drift but cannot say how much.
       if (costInsight && typeof costInsight.value === "number" && costInsight.value > 0) {
         const drift = (avgCost - costInsight.value) / costInsight.value;
-        if (Math.abs(drift) > 0.3) { // 30% drift threshold
+        if (Math.abs(drift) > 0.3) {
+          // 30% drift threshold
           insights.push({
             toolName: record.toolName,
             serverName: record.serverName,
             key: "cost_drift",
-            value: { drift: Number(drift.toFixed(4)), currentAvg: avgCost, baseline: costInsight.value },
+            value: {
+              drift: Number(drift.toFixed(4)),
+              currentAvg: avgCost,
+              baseline: costInsight.value,
+            },
             confidence: confidenceFor(stats.invocations),
             source: "evaluation",
             observedAt: new Date().toISOString(),
@@ -481,18 +487,23 @@ export class Evaluator {
 
     // Latency regression detection
     if (stats.avgDurationMs != null && stats.invocations >= this.minInvocations * 2) {
-      const latencyInsight = record.insights.find(i => i.key === "avg_duration_ms_baseline");
+      const latencyInsight = record.insights.find((i) => i.key === "avg_duration_ms_baseline");
       // Same guard, and this one is reachable: a sub-millisecond tool records 0ms, so the
       // first baseline is 0 and every later evaluation would divide by it. The
       // `avg_duration_ms` insight still reports the current average.
       if (latencyInsight && typeof latencyInsight.value === "number" && latencyInsight.value > 0) {
         const regression = (stats.avgDurationMs - latencyInsight.value) / latencyInsight.value;
-        if (regression > 0.5) { // 50% regression threshold
+        if (regression > 0.5) {
+          // 50% regression threshold
           insights.push({
             toolName: record.toolName,
             serverName: record.serverName,
             key: "latency_regression",
-            value: { regression: Number(regression.toFixed(4)), currentAvg: stats.avgDurationMs, baseline: latencyInsight.value },
+            value: {
+              regression: Number(regression.toFixed(4)),
+              currentAvg: stats.avgDurationMs,
+              baseline: latencyInsight.value,
+            },
             confidence: confidenceFor(timedInvocations),
             source: "evaluation",
             observedAt: new Date().toISOString(),
@@ -514,9 +525,14 @@ export class Evaluator {
     }
 
     // Approval friction tracking
-    const approvalInsight = record.insights.find(i => i.key === "approval_friction");
-    const approvalRec = record.recommendations.find(r => r.type === "approval");
-    if (approvalRec && approvalRec.payload && typeof approvalRec.payload === "object" && "decision" in approvalRec.payload) {
+    const approvalInsight = record.insights.find((i) => i.key === "approval_friction");
+    const approvalRec = record.recommendations.find((r) => r.type === "approval");
+    if (
+      approvalRec &&
+      approvalRec.payload &&
+      typeof approvalRec.payload === "object" &&
+      "decision" in approvalRec.payload
+    ) {
       const decision = approvalRec.payload.decision as string;
       if (decision === "require_confirmation") {
         const frictionCount = (approvalInsight?.value as number) ?? 0;

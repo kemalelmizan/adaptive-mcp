@@ -59,7 +59,11 @@ async function main(): Promise<void> {
     onSamplingRecommendation: (rec, ctx) => {
       // A real host would thread `rec.payload` into its own next LLM
       // completion call here. ThinClient never makes that call itself.
-      console.log(`  [next LLM turn for ${ctx.toolName}] would apply sampling:`, rec.payload, `(${rec.rationale})`);
+      console.log(
+        `  [next LLM turn for ${ctx.toolName}] would apply sampling:`,
+        rec.payload,
+        `(${rec.rationale})`,
+      );
     },
   });
   for (let i = 0; i < 3; i++) {
@@ -90,7 +94,10 @@ async function main(): Promise<void> {
   runtime.close();
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || import.meta.url.endsWith(process.argv[1]?.replace(/\\/g, '/') ?? '')) {
+if (
+  import.meta.url === `file://${process.argv[1]}` ||
+  import.meta.url.endsWith(process.argv[1]?.replace(/\\/g, "/") ?? "")
+) {
   main().catch((err: unknown) => {
     console.error(err);
     process.exit(1);

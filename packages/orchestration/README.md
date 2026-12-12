@@ -30,10 +30,10 @@ orchestrator.planAll(); // writes a `workflow` recommendation (retry policy)
 
 ### Defaults
 
-| Option | Default |
-| --- | --- |
-| `flakyThreshold` | `0.1` |
-| `minInvocations` | `10` |
+| Option           | Default |
+| ---------------- | ------- |
+| `flakyThreshold` | `0.1`   |
+| `minInvocations` | `10`    |
 
 ## License
 

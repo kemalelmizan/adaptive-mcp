@@ -13,6 +13,11 @@
     },
     "allowImportingTsExtensions": true
   },
-  "include": ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts", "examples/**/*.ts", "scripts/**/*.ts"],
+  "include": [
+    "packages/*/src/**/*.ts",
+    "apps/*/src/**/*.ts",
+    "examples/**/*.ts",
+    "scripts/**/*.ts"
+  ],
   "exclude": ["node_modules", "**/dist/**"]
 }

@@ -3,7 +3,11 @@ import { MemoryStore } from "@adaptivemcp/memory";
 import { DecodingAdvisor } from "./decoding-advisor.js";
 import type { ToolExecutionEvent, DecodingProfile } from "@adaptivemcp/spec";
 
-function record(store: MemoryStore, toolName: string, opts: { calls: number; failRate: number }): void {
+function record(
+  store: MemoryStore,
+  toolName: string,
+  opts: { calls: number; failRate: number },
+): void {
   store.ensureTool(toolName, "srv");
   for (let i = 0; i < opts.calls; i++) {
     const event: ToolExecutionEvent = {
@@ -39,7 +43,9 @@ describe("@adaptivemcp/routing DecodingAdvisor", () => {
     record(store, "search_customer", { calls: 40, failRate: 0 });
     advisor = new DecodingAdvisor({ memory: store });
     advisor.advise("search_customer");
-    const rec = store.getTool("search_customer")?.recommendations.find((r) => r.type === "decoding");
+    const rec = store
+      .getTool("search_customer")
+      ?.recommendations.find((r) => r.type === "decoding");
     expect(rec?.payload).toEqual({ id: "balanced" } satisfies DecodingProfile);
   });
 
@@ -47,7 +53,9 @@ describe("@adaptivemcp/routing DecodingAdvisor", () => {
     record(store, "search_customer", { calls: 40, failRate: 0 });
     advisor = new DecodingAdvisor({ memory: store });
     advisor.advise("search_customer", "srv", "creative");
-    const rec = store.getTool("search_customer")?.recommendations.find((r) => r.type === "decoding");
+    const rec = store
+      .getTool("search_customer")
+      ?.recommendations.find((r) => r.type === "decoding");
     expect(rec?.payload).toEqual({ id: "creative" } satisfies DecodingProfile);
   });
 
@@ -55,7 +63,9 @@ describe("@adaptivemcp/routing DecodingAdvisor", () => {
     record(store, "very_flaky_tool", { calls: 40, failRate: 0.25 });
     advisor = new DecodingAdvisor({ memory: store });
     advisor.advise("very_flaky_tool", "srv", "creative");
-    const rec = store.getTool("very_flaky_tool")?.recommendations.find((r) => r.type === "decoding");
+    const rec = store
+      .getTool("very_flaky_tool")
+      ?.recommendations.find((r) => r.type === "decoding");
     expect(rec?.payload).toEqual({ id: "deterministic" } satisfies DecodingProfile);
     expect(rec?.rationale).toContain("overrides the baseline toward deterministic");
   });
@@ -81,7 +91,8 @@ describe("@adaptivemcp/routing DecodingAdvisor", () => {
     advisor = new DecodingAdvisor({ memory: store });
     advisor.advise("flaky_tool");
     advisor.advise("flaky_tool");
-    const recs = store.getTool("flaky_tool")?.recommendations.filter((r) => r.type === "decoding") ?? [];
+    const recs =
+      store.getTool("flaky_tool")?.recommendations.filter((r) => r.type === "decoding") ?? [];
     expect(recs).toHaveLength(1);
   });
 
@@ -90,12 +101,16 @@ describe("@adaptivemcp/routing DecodingAdvisor", () => {
     record(store, "b", { calls: 40, failRate: 0.25 });
     advisor = new DecodingAdvisor({ memory: store });
     advisor.adviseAll("creative");
-    expect(store.getTool("a")?.recommendations.find((r) => r.type === "decoding")?.payload).toEqual({
-      id: "creative",
-    });
-    expect(store.getTool("b")?.recommendations.find((r) => r.type === "decoding")?.payload).toEqual({
-      id: "deterministic",
-    });
+    expect(store.getTool("a")?.recommendations.find((r) => r.type === "decoding")?.payload).toEqual(
+      {
+        id: "creative",
+      },
+    );
+    expect(store.getTool("b")?.recommendations.find((r) => r.type === "decoding")?.payload).toEqual(
+      {
+        id: "deterministic",
+      },
+    );
   });
 
   it("respects a custom defaultProfile", () => {

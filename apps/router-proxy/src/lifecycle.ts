@@ -113,7 +113,13 @@ export class BackendLifecycle {
   status(): LifecycleStatus {
     return {
       name: this.name,
-      state: this.starting ? "starting" : this.child ? "running" : this.external ? "external" : "stopped",
+      state: this.starting
+        ? "starting"
+        : this.child
+          ? "running"
+          : this.external
+            ? "external"
+            : "stopped",
       owned: this.child !== undefined,
       pid: this.child?.pid,
       lastUsedAt: this.lastUsed ? new Date(this.lastUsed).toISOString() : undefined,

@@ -28,12 +28,12 @@ also **Final**. Server Card #1649 is still **Draft**. See §7.
 ## 1. Doubts (open questions)
 
 - [ ] **Who owns the store in production?** `decided`
-  The learning **Store is client-owned** — `AdaptiveRuntime` holds it and learns
-  locally; the server publishes a static `annotation` and MAY fold `report_observation`
-  reports if it persists them. A stateless server just publishes static `annotation`.
-  **Two-store model:** (1) client-owned local Store improves that client only;
-  (2) server-published view is a separate, optional cross-client signal. The SEP
-  should state this explicitly.
+      The learning **Store is client-owned** — `AdaptiveRuntime` holds it and learns
+      locally; the server publishes a static `annotation` and MAY fold `report_observation`
+      reports if it persists them. A stateless server just publishes static `annotation`.
+      **Two-store model:** (1) client-owned local Store improves that client only;
+      (2) server-published view is a separate, optional cross-client signal. The SEP
+      should state this explicitly.
 
 **Resolved (iter 1 / 2026-07-19), kept for history:** YAML format (now YAML+JSON
 content negotiation), package coupling (`Store` interface), Node 22 vs 26 (engines
@@ -48,30 +48,30 @@ reasonable guess from the names, and wrong). The doc fix patched the
 symptom; the underlying naming/boundary question is still open.
 
 - [x] **`AdaptiveRuntime` bundles two different "sides" under one name.** `decided` (2026-10-15)
-  Today `AdaptiveRuntime` (`packages/runtime/src/index.ts`) wires telemetry,
-  evaluation, `extension`, routing, orchestration, and approval into one
-  object — and per §1's two-store model, the whole thing is **client-owned**
-  (a stateless server just publishes static `annotation`; the client is where
-  the learning Store actually lives). So `AdaptiveRuntime` is not
-  "server-side" in the deployment sense, but it also isn't "the client
-  package" — that's `@adaptivemcp/thin-client` (`ThinClient`), which owns the
-  *execution lifecycle* (approval gate + retry) and is explicitly documented
-  as "the operational machinery that runs on the client side."
-  Two different things currently both look client-adjacent:
+      Today `AdaptiveRuntime` (`packages/runtime/src/index.ts`) wires telemetry,
+      evaluation, `extension`, routing, orchestration, and approval into one
+      object — and per §1's two-store model, the whole thing is **client-owned**
+      (a stateless server just publishes static `annotation`; the client is where
+      the learning Store actually lives). So `AdaptiveRuntime` is not
+      "server-side" in the deployment sense, but it also isn't "the client
+      package" — that's `@adaptivemcp/thin-client` (`ThinClient`), which owns the
+      _execution lifecycle_ (approval gate + retry) and is explicitly documented
+      as "the operational machinery that runs on the client side."
+      Two different things currently both look client-adjacent:
   - `AdaptiveRuntime` — the **learning loop** (telemetry → evaluation →
     extension/routing/orchestration/approval writes). Runs wherever the
     client-owned Store lives; in the examples it's also demoed fully
     standalone with no MCP transport at all (Walkthrough 3).
   - `ThinClient` — the **execution loop** (gate → call → retry → record).
     Actually drives MCP tool calls.
-  Nothing stops someone from wiring `AdaptiveRuntime` into a server process
-  today (the examples literally do, for the `extension`'s resource-serving
-  half) even though the two-store model says the *learning* Store should be
-  client-owned. That's a real ambiguity, not just a naming nit: **is
-  `AdaptiveRuntime` "the client's learning loop," or is it "a generic bundle
-  that happens to include the extension, which is server-side"?** Right now
-  it's the latter in practice, which is what caused the doc confusion.
-  **Options to resolve (not decided):**
+    Nothing stops someone from wiring `AdaptiveRuntime` into a server process
+    today (the examples literally do, for the `extension`'s resource-serving
+    half) even though the two-store model says the _learning_ Store should be
+    client-owned. That's a real ambiguity, not just a naming nit: **is
+    `AdaptiveRuntime` "the client's learning loop," or is it "a generic bundle
+    that happens to include the extension, which is server-side"?** Right now
+    it's the latter in practice, which is what caused the doc confusion.
+    **Options to resolve (not decided):**
   1. Split `AdaptiveRuntime` into a client-facing `LearningRuntime` (telemetry/
      evaluation/routing/orchestration/approval — no `extension`) and keep
      `extension` wiring server-side only (`server.ts` composes them itself).
@@ -85,19 +85,19 @@ symptom; the underlying naming/boundary question is still open.
      `examples/README.md`; would need the same pass over the top-level
      `README.md`'s Architecture section if it makes the same server/client
      implication — there is no separate architecture document).
-  Leaning toward (3) short-term (cheapest, already partly done) with (2) as a
-  cheap follow-up if the confusion recurs; (1) only if the two-store model
-  in §1 hardens into an actual deployment requirement (e.g. a server MUST NOT
-  hold the learning Store) rather than today's "MAY fold reports" framing.
+     Leaning toward (3) short-term (cheapest, already partly done) with (2) as a
+     cheap follow-up if the confusion recurs; (1) only if the two-store model
+     in §1 hardens into an actual deployment requirement (e.g. a server MUST NOT
+     hold the learning Store) rather than today's "MAY fold reports" framing.
 
   **Decision (2026-10-15): option (3), completed across every doc — not just
-  the one that got caught.** The ambiguity was a *description* problem: the
+  the one that got caught.** The ambiguity was a _description_ problem: the
   bundle is neither side. The top-level README's Architecture section opened
   with "runs entirely on the client/runtime side", which is exactly the
   inference §1c set out to kill; it now describes the split by **ownership**
   (learning is client-owned because the store is; publishing is a view over
   that store, served wherever it runs) and names
-  `@adaptivemcp/thin-client` (`ThinClient`) as the client's *execution* loop.
+  `@adaptivemcp/thin-client` (`ThinClient`) as the client's _execution_ loop.
   - (2) **declined**: renaming a published package trades one vagueness for
     another — `loop` says nothing about what it learns — and pushes every
     consumer through a deprecation for zero behavioural gain. The name is not
@@ -105,26 +105,27 @@ symptom; the underlying naming/boundary question is still open.
   - (1) **stays gated** on §1's two-store model hardening into a deployment
     requirement ("a server MUST NOT hold the learning Store"). If it does, the
     split is forced and the rename question is moot.
-  - **Revisit trigger**: a *third* reader misreads the split (this doubt is the
+  - **Revisit trigger**: a _third_ reader misreads the split (this doubt is the
     second), or the extension gains a second store-backed consumer.
 
 ### 1b. New doubts from SEP critique (2026-07-19)
 
 **Open:**
+
 - [ ] **Resources are application-driven, not model-driven — the consumption model is wrong.** `open`
-  The resource is a *client-side* input the host reads and may inject; not pushed to
-  the model by the protocol. Known limitation, not a blocker (no core SEP available).
-  **Update (2026-09-29):** a real host now demonstrates the intended consumption
-  path — the agent reads `dev.adaptivemcp/tools-metadata` and applies it as a
-  policy floor, and injects learned context into its own prompt. The protocol
-  limitation stands (no auto-push); the host-driven design is now exercised, not
-  just assumed.
+      The resource is a _client-side_ input the host reads and may inject; not pushed to
+      the model by the protocol. Known limitation, not a blocker (no core SEP available).
+      **Update (2026-09-29):** a real host now demonstrates the intended consumption
+      path — the agent reads `dev.adaptivemcp/tools-metadata` and applies it as a
+      policy floor, and injects learned context into its own prompt. The protocol
+      limitation stands (no auto-push); the host-driven design is now exercised, not
+      just assumed.
 - [x] **It reinvents governance that overlaps core `ToolAnnotations` and the consent model.** `decided` (2026-09-29)
-  `annotation` is framed as *additional, complementary* hints (risk/budget/owner)
-  on top of core `ToolAnnotations`. Deep dive **§10**; chosen hybrid **§11**
-  (implemented). The precedence rule (host UI > suggestion > nothing) is now in
-  SEP §Security and demonstrated by the first-party agent. Static-alignment to
-  Server Card #1649 is tracked separately (still Draft).
+      `annotation` is framed as _additional, complementary_ hints (risk/budget/owner)
+      on top of core `ToolAnnotations`. Deep dive **§10**; chosen hybrid **§11**
+      (implemented). The precedence rule (host UI > suggestion > nothing) is now in
+      SEP §Security and demonstrated by the first-party agent. Static-alignment to
+      Server Card #1649 is tracked separately (still Draft).
 
 **Resolved (kept for history):** observation channel (`report_observation` tool, not
 logging/SEP-2577); `capabilities.extensions` now real in SDK 1.29.0 (advertise via it,
@@ -155,6 +156,7 @@ verified in code (middleware imports `type { Store }`, `MemoryStore` only in tes
 `capabilities.extensions` advertising now demonstrated in `examples/src/server.ts`.
 
 **Open nits:**
+
 - [x] **SEP schema ahead of code (budget / require_approval) — code resolved
       2026-09-28.** `ToolMetadataView` now projects both, derived from
       `routing`/`approval` recommendations (`packages/extension/src/view.ts`).
@@ -199,6 +201,7 @@ fine today — but graduation needs the SDK impl.
 
 **Trigger to open the PR (stabilization gate).** Open the upstream PR only after
 ALL of:
+
 - `report_observation` tool schema + `ExtensionController.reportObservation()`
   handler have shipped in ≥ 2 published `@adaptivemcp/extension` releases with
   **no breaking changes** to the wire schema (watch `client_id`, `duration_ms`,
@@ -211,6 +214,7 @@ ALL of:
 
 **What the PR should contain (skeleton to draft now).** A minimal, dependency-light
 module in `@modelcontextprotocol/sdk` (TypeScript), mirroring our reference impl:
+
 - `packages/sdk/src/server/toolsMetadata.ts` — server-side helpers:
   - `ToolsMetadata` / `ToolAnnotation` / `ObservationReport` / `Risk` / `Budget`
     types (kept in sync with `packages/extension/src/view.ts` + `controller.ts`).
@@ -221,7 +225,7 @@ module in `@modelcontextprotocol/sdk` (TypeScript), mirroring our reference impl
     tool with `client_id`, `minimum: 0` constraints, timestamp validation, and
     opt-in `foldReports` semantics.
 - `packages/sdk/src/client/toolsMetadata.ts` — client-side `readToolsMetadata()`
-  + optional local folding helper (the client-owned Store path).
+  - optional local folding helper (the client-owned Store path).
 - `packages/sdk/src/server/toolsMetadata/conformance.ts` — the conformance test
   suite referenced in the SEP's "Maturity & graduation" section (resource
   advertises via `capabilities.extensions`, serves YAML+JSON, etag stable, tool
@@ -229,6 +233,7 @@ module in `@modelcontextprotocol/sdk` (TypeScript), mirroring our reference impl
 - Docs snippet for the SDK README + a link back to `docs/sep-2133-tools-metadata.md`.
 
 **Coordination dependencies (track alongside).**
+
 - Engage **Server Card #1649** before finalizing governance framing (who wins
   when the host's own consent UI already gates a tool — the still-open §1b item).
 - **`capabilities.extensions` now exists in the SDK (verified 1.29.0).** The SDK
@@ -238,6 +243,7 @@ module in `@modelcontextprotocol/sdk` (TypeScript), mirroring our reference impl
   not missing schema support.
 
 **Concrete next actions (when the gate is met).**
+
 1. Fork `modelcontextprotocol/typescript-sdk`; branch `feat/tools-metadata`.
 2. Port the skeleton above from `@adaptivemcp/extension` (keep types 1:1).
 3. Add the conformance suite; ensure it passes in the SDK's own test runner.
@@ -257,7 +263,7 @@ Verified against the live MCP repos and the installed SDK. This changes several
 `decided` resolutions in §1b and the §6 plan.
 
 - **SEP-2133 (Extensions framework) — Final.** Merged into `modelcontextprotocol/
-  main` on 2026-01-27 (label `final`, milestone `2026-07-28-RC`). The `extensions`
+main` on 2026-01-27 (label `final`, milestone `2026-07-28-RC`). The `extensions`
   capability is now part of the wire schema. The TS SDK tracking issue (#2188) is
   **Done**.
 - **`capabilities.extensions` exists in the released SDK.** Verified in the
@@ -267,18 +273,18 @@ Verified against the live MCP repos and the installed SDK. This changes several
   `experimental`" advertising is obsolete — advertise via `capabilities.extensions`.
 - **SEP-2577 (deprecate Roots/Sampling/Logging) — Final.** Merged 2026-05-16.
   Confirms the decision to drop `notifications/message` (logging) as the report
-  channel was correct *and* future-proof; SDKs are actively removing the logging
+  channel was correct _and_ future-proof; SDKs are actively removing the logging
   surface.
 - **Server Card #1649 — still Draft (open, not merged).** The governance-overlap
   concern (who wins when the host's own consent UI already gates a tool) remains
   genuinely unresolved. The SEP's plan to "engage #1649" is still valid but blocked
-  on upstream. **Caveat (see §10):** #1649 is *discovery* metadata
+  on upstream. **Caveat (see §10):** #1649 is _discovery_ metadata
   (`.well-known/mcp/server-card.json` + `mcp://server-card.json`), not a runtime
-  consent-enforcement mechanism — so engaging it aligns the *static* `annotation`
+  consent-enforcement mechanism — so engaging it aligns the _static_ `annotation`
   shape but does **not** by itself resolve the call-time precedence conflict. Keep
   that §1b item `open`.
 - **Net effect on the SEP's maturity story.** The incubation pathway reasoning in
-  the SEP is still valid, but the *schema-support* half of the graduation blocker
+  the SEP is still valid, but the _schema-support_ half of the graduation blocker
   is gone. What remains for Final is purely the upstream-SDK reference impl (§6)
   and the #1649 governance alignment.
 
@@ -290,7 +296,7 @@ Verified against the live MCP repos and the installed SDK. This changes several
    `require_approval` (from an `approval` recommendation's decision). The
    `Annotation` type still doesn't carry them, so the open part is only SEP prose
    alignment — point it at the recommendation-derived view, or add the fields.
-   **Update (2026-09-29):** the reference *server* now emits them too
+   **Update (2026-09-29):** the reference _server_ now emits them too
    (`examples/src/server.ts` seeds owner/`require_approval`/budget) and a client
    consumes them (the agent's `/policy`). Remaining open part is still SEP prose.
 2. **Resource URI documentation — code side resolved 2026-09-28.** Phase 11 fixed
@@ -317,22 +323,22 @@ precedence rule. Grounded in the live MCP spec (2025-06-18 and 2025-11-25).
 Core MCP already ships native, protocol-level tool behavior hints via
 `Tool.annotations` (the `ToolAnnotations` object on each tool in `tools/list`):
 
-| Core field | Meaning | Adaptive `annotation` overlap |
-|---|---|---|
-| `title` | human-readable display name | `annotation.owner`/`description` (different axis, OK) |
-| `readOnlyHint` | no external world change | `risk` (low ≈ read-only) |
-| `destructiveHint` | irreversible / destructive | `risk` (high ≈ destructive) |
-| `idempotentHint` | repeat = same result | `risk` (medium) |
-| `openWorldHint` | interacts with outside world | `risk` (high ≈ open-world) |
+| Core field        | Meaning                      | Adaptive `annotation` overlap                         |
+| ----------------- | ---------------------------- | ----------------------------------------------------- |
+| `title`           | human-readable display name  | `annotation.owner`/`description` (different axis, OK) |
+| `readOnlyHint`    | no external world change     | `risk` (low ≈ read-only)                              |
+| `destructiveHint` | irreversible / destructive   | `risk` (high ≈ destructive)                           |
+| `idempotentHint`  | repeat = same result         | `risk` (medium)                                       |
+| `openWorldHint`   | interacts with outside world | `risk` (high ≈ open-world)                            |
 
-**Finding:** `annotation.risk` (low/medium/high) is a *coarser re-expression* of
+**Finding:** `annotation.risk` (low/medium/high) is a _coarser re-expression_ of
 `destructiveHint` + `openWorldHint` + `readOnlyHint`. The spec is explicit that
 clients **MUST** treat `ToolAnnotations` as **untrusted unless from a trusted
 server** — so a host already has a (native, untrusted) risk signal. Adding a
-parallel `risk` taxonomy the host must learn *and* trust is redundant surface that
+parallel `risk` taxonomy the host must learn _and_ trust is redundant surface that
 the host may simply ignore. **Recommendation:** map `annotation.risk` onto the core
 hints where a 1:1 exists (`high` → `destructiveHint:true`/`openWorldHint:true`), and
-keep `risk` only for the *adaptive/learned* dimension (e.g. "observed flaky /
+keep `risk` only for the _adaptive/learned_ dimension (e.g. "observed flaky /
 costly in practice") that core hints cannot express. Don't invent a competing
 static taxonomy.
 
@@ -347,23 +353,25 @@ The MCP spec's **Security Considerations** are unambiguous that consent is a
 > calling."
 
 So the host's consent UI is the **authoritative** gate. Adaptive MCP's
-`require_approval` and `budget` are *server suggestions* about when that gate should
+`require_approval` and `budget` are _server suggestions_ about when that gate should
 fire. **The conflict:** if the host already prompts for a destructive tool, what does
 `require_approval: false` from the server mean? If the host does **not** prompt, does
 `require_approval: true` force it to? The spec gives the host the final say, so the
-server cannot *force* a gate — but it also cannot *waive* one the host imposes.
+server cannot _force_ a gate — but it also cannot _waive_ one the host imposes.
 
 **Precedence rule (proposed, to add to SEP §Security):**
+
 ```
 host consent UI  >  Adaptive MCP suggestion  >  nothing
 ```
+
 - The host MAY always prompt, regardless of `require_approval`.
-- `require_approval: true` is a *request* the host SHOULD honor but MAY ignore.
+- `require_approval: true` is a _request_ the host SHOULD honor but MAY ignore.
 - `require_approval: false` / `budget` NEVER lowers a gate the host already applies.
 - Adaptive MCP is strictly **advisory** (already stated in SEP; reinforce with the
   rule above so adopters don't assume `require_approval` is enforced).
 
-Note: `elicitation/create` is the *only* server→user input mechanism in MCP, and
+Note: `elicitation/create` is the _only_ server→user input mechanism in MCP, and
 servers MUST NOT request sensitive info through it. Adaptive MCP correctly does
 **not** use elicitation for approval — approval stays client-side, which is
 consistent with the spec. Good.
@@ -378,11 +386,12 @@ static or "dynamic"). It is **metadata about a server**, not a runtime
 consent-enforcement channel.
 
 **Implication for the overlap:**
-- #1649 is the *right place* to standardize the **static** `annotation` shape
+
+- #1649 is the _right place_ to standardize the **static** `annotation` shape
   (risk/owner/budget) so every client reads it the same way — engaging it (per §6)
   aligns our fields with the ecosystem's discovery format. **Do** track it as the
   alignment target.
-- But #1649 does **not** define *call-time* precedence between server suggestion and
+- But #1649 does **not** define _call-time_ precedence between server suggestion and
   host consent UI. Discovery metadata says "this tool is high-risk"; it does not say
   who wins at `tools/call` time. So engaging #1649 resolves Layer-1/static
   alignment, **not** the Layer-2 runtime conflict.
@@ -413,9 +422,11 @@ policy input the host reads; no protocol conflict. So "comply" = what we do with
 static `annotation` the server publishes. Four strategies, least → most aligned:
 
 ### Strategy 1 — Pure learned-layer (zero overlap)
+
 Strip the server-published `annotation` to **only what core MCP can't say**: observed
 flakiness, observed cost/budget overruns, `owner`, learned `recommendations`. Never
 emit static `risk`/`require_approval`.
+
 - ✅ Fully compliant — no duplication of `ToolAnnotations`, no contesting the host UI.
 - ✅ Lowest risk; matches "server suggests, client enforces."
 - ❌ Loses the pre-call static risk signal (host only learns risk after observing).
@@ -423,9 +434,11 @@ emit static `risk`/`require_approval`.
   emitted yet (§8 gap #1), so we are already most of the way here.
 
 ### Strategy 2 — Translate to core `ToolAnnotations` (max host uptake)
-Keep *computing* risk, but **write it back into the server's own `Tool.annotations`**
+
+Keep _computing_ risk, but **write it back into the server's own `Tool.annotations`**
 (`destructiveHint`/`openWorldHint`/`readOnlyHint`) so the host's native (untrusted)
 signal carries it. The resource keeps only learned extras + `owner` + `budget`.
+
 - ✅ Hosts already parse `ToolAnnotations` — highest uptake, no new taxonomy to teach.
 - ✅ Eliminates Layer-1 redundancy.
 - ❌ Requires the server to mutate its own tool definitions (extension must reach into
@@ -433,25 +446,31 @@ signal carries it. The resource keeps only learned extras + `owner` + `budget`.
 - ❌ Still advisory (spec says clients treat `ToolAnnotations` as untrusted).
 
 ### Strategy 3 — Advisory parallel + explicit precedence (status quo, documented)
+
 Keep `annotation` as-is (`risk`/`budget`/`owner`/`require_approval`) but **add the
 precedence rule to SEP §Security** (`host consent UI > Adaptive MCP suggestion >
 nothing`); never claim enforcement.
+
 - ✅ Lowest effort; nothing in code changes beyond SEP text.
 - ⚠️ Still redundant with core (Layer 1 unresolved) — "reinvents governance" stands,
   scoped as advisory.
 - The precedence text is a **universal prerequisite** under every strategy.
 
 ### Strategy 4 — Server Card #1649 alignment (future-proof)
+
 Move **static** governance metadata into the Server Card discovery surface (when #1649
 lands); keep tools-metadata for learned/observed only. Dual-emit during the Draft
 window so both early adopters and #1649-native clients get it.
+
 - ✅ Most aligned with ecosystem direction; #1649 becomes canonical home for static
   governance shape.
 - ❌ Blocked on #1649 (Draft) — ship a fallback, migrate later.
 - ❌ Most work; doesn't by itself resolve Layer-2 call-time conflict.
 
 ### Recommended hybrid (CHOSEN, 2026-07-19 — implementing)
+
 Combine the non-conflicting parts:
+
 1. **Static risk → Strategy 2**: translate into `Tool.annotations`; drop static `risk`
    from the resource.
 2. **Everything else → Strategy 1**: learned/observed + `owner` + `budget` overruns
@@ -464,6 +483,7 @@ This removes Layer-1 duplication, respects host authority (Layer 2), and points 
 metadata at #1649 (Layer 3) — without waiting on #1649 to ship.
 
 **Implementation status (2026-07-19):**
+
 - [x] SEP §Security precedence text added (host UI > suggestion > nothing).
 - [x] `riskToToolAnnotations` helper added in `@adaptivemcp/spec` (SDK-free, returns
       plain `ToolAnnotationsLike`).
@@ -493,6 +513,7 @@ binaries directly.** Research showed headroom already ships an MCP server
 `headroom_stats`) and a TS SDK `compress()`; rtk has **no** MCP server (it is a
 CLI proxy / PreToolUse hook on shell commands — only an open interest issue #1442
 exists). So:
+
 - **headroom** is chained directly (it already exposes an MCP server).
 - **rtk** is wrapped into an MCP server by a new `@adaptivemcp/mcp-binary` package,
   then chained like any other MCP-backed middleware. This keeps shelling out
@@ -521,12 +542,12 @@ exists). So:
 
 ### 12b. What rtk / headroom actually are (verified 2026-07-21)
 
-| | rtk | headroom |
-|---|---|---|
-| Core job | Compresses **CLI command output** before the context window (Rust binary, ~89% on `cargo test`/`git`/`grep`) | Compresses **any content an agent reads** — tool outputs, JSON, DB results, file reads, RAG, API responses |
+|                   | rtk                                                                                                                                         | headroom                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core job          | Compresses **CLI command output** before the context window (Rust binary, ~89% on `cargo test`/`git`/`grep`)                                | Compresses **any content an agent reads** — tool outputs, JSON, DB results, file reads, RAG, API responses                                                                                    |
 | Integration shape | **PreToolUse hook** in `settings.json` that rewrites Bash calls; `rtk gain` CLI. **No MCP server** (issue #1442 is "gauging interest" only) | TS/Python `compress()` function, transparent **proxy**, framework integrations, **and a native MCP server** (`headroom mcp serve` → `headroom_compress`/`headroom_retrieve`/`headroom_stats`) |
-| MCP server? | **No** → wrapped by `@adaptivemcp/mcp-binary` | **Yes** (native) → chained directly |
-| Fit with the loop | Weak/orthogonal as a binary — but once wrapped into MCP it becomes a `command-output` middleware for shell-like MCP tools | Strong — operates on **tool outputs**, exactly what the loop carries |
+| MCP server?       | **No** → wrapped by `@adaptivemcp/mcp-binary`                                                                                               | **Yes** (native) → chained directly                                                                                                                                                           |
+| Fit with the loop | Weak/orthogonal as a binary — but once wrapped into MCP it becomes a `command-output` middleware for shell-like MCP tools                   | Strong — operates on **tool outputs**, exactly what the loop carries                                                                                                                          |
 
 **Tension resolved:** the design constraint "packages must not depend on
 shell/processes as first-class concepts" (`README.md`'s Design constraints
@@ -538,7 +559,7 @@ chain it like headroom. Integration middleware is allowed to break the no-shell
 rule — that is the point of isolating it in `@adaptivemcp/mcp-binary`.
 
 **Two layers, not one (important for coexistence):** rtk's value comes from its
-*PreToolUse hook* (`rtk init -g`), which rewrites an agent's Bash calls
+_PreToolUse hook_ (`rtk init -g`), which rewrites an agent's Bash calls
 (`git status` → `rtk git status`) **before** they execute — that is the agent's
 **shell layer**. Our `rtk_exec` middleware is a **different layer**: it spawns
 `rtk gain <cmd>` **after** a tool returns, compressing what the MCP result
@@ -548,7 +569,7 @@ already present.
 
 **Graceful coexistence when rtk is already installed:** `resolveRtkCommand()`
 does read-only discovery on `PATH` (never installs a second copy), verifies the
-binary is rtk-ai via `rtk --version` (guarding the unrelated Rust *Type Kit*
+binary is rtk-ai via `rtk --version` (guarding the unrelated Rust _Type Kit_
 crate that also ships a `rtk` binary), and if missing/wrong reports
 `missing`/`wrong-package` so the wrapper degrades to a clear setup message
 instead of spawning a missing binary. Adaptive MCP is **not a nuisance** to other
@@ -570,7 +591,7 @@ MCPs: it chains via MCP and leaves the user's shell and other servers alone.
   TS SDK `compress()` directly (no MCP server needed). Middleware depends on the
   `Compressor` interface, never on a binary.
 - **New package `@adaptivemcp/mcp-binary` (NEW):** a generic **CLI-binary →
-  MCP-server wrapper** (stdio). This is the *only* sanctioned shell-out layer. It
+  MCP-server wrapper** (stdio). This is the _only_ sanctioned shell-out layer. It
   maps a binary's CLI surface onto MCP tools (e.g. rtk → `rtk_exec(command)`), so
   binaries like rtk become chainable through the same `MiddlewareChain` seam.
   rtk is the reference binary (`RtkWrapper`).
@@ -590,8 +611,10 @@ export interface Middleware {
 
 /** Transport-agnostic compression seam. Impl is MCP-client backed (headroom_compress) or TS-SDK backed. */
 export interface Compressor {
-  compress(content: string, opts?: { model?: string; tokenBudget?: number }):
-    Promise<{ compressed: string; hash?: string; savingsPercent?: number }>;
+  compress(
+    content: string,
+    opts?: { model?: string; tokenBudget?: number },
+  ): Promise<{ compressed: string; hash?: string; savingsPercent?: number }>;
 }
 ```
 
@@ -620,8 +643,8 @@ export interface Compressor {
   `mcp-binary`. If rtk later ships a native MCP server (issue #1442), the wrapper
   becomes redundant and rtk is chained directly like headroom.
 
-  Note the two layers: rtk's *hook* rewrites Bash at the agent shell layer; our
-  *wrapper* compresses MCP tool output at the middleware layer. They compose.
+  Note the two layers: rtk's _hook_ rewrites Bash at the agent shell layer; our
+  _wrapper_ compresses MCP tool output at the middleware layer. They compose.
 
   ```mermaid
   flowchart TD
@@ -644,71 +667,81 @@ export interface Compressor {
 ### 12e. Open decisions + pros/cons (resolved 2026-07-21)
 
 **D1 — Output plumbing scope** → **decided: A (full output).**
-- *Option A: carry full `output` through the loop.* ✅ enables transform + richer
+
+- _Option A: carry full `output` through the loop._ ✅ enables transform + richer
   telemetry; ❌ more memory per call, larger `ToolExecutionEvent`s.
-- *Option B: carry only a compressed/summarized form.* ✅ cheap; ❌ loses fidelity
+- _Option B: carry only a compressed/summarized form._ ✅ cheap; ❌ loses fidelity
   for non-compression middleware, defeats the point of headroom/rtk.
-- *Decision:* A, since the whole milestone exists to transform output.
+- _Decision:_ A, since the whole milestone exists to transform output.
 
 **D2 — Middleware registration** → **decided: A (explicit `use()` API).**
-- *Option A: explicit `runtime.use(mw)` / `thinClient.use(mw)` API.* ✅ simple,
+
+- _Option A: explicit `runtime.use(mw)` / `thinClient.use(mw)` API._ ✅ simple,
   explicit, testable; ❌ caller must wire manually.
-- *Option B: auto-discovery via a registry / package convention.* ✅ zero-config;
+- _Option B: auto-discovery via a registry / package convention._ ✅ zero-config;
   ❌ magic, harder to reason about order/side effects, harder to disable.
-- *Decision:* A, with an optional registry later.
+- _Decision:_ A, with an optional registry later.
 
 **D3 — YAML contribution shape** → **decided: A (`middleware` map).**
-- *Option A: single `middleware: { <name>: {...} }` map in `ToolMetadataView`.*
+
+- _Option A: single `middleware: { <name>: {...} }` map in `ToolMetadataView`._
   ✅ open-ended, no `view.ts` forking per integration; ❌ consumers must know names.
-- *Option B: typed top-level fields per middleware.* ✅ discoverable; ❌ `view.ts`
+- _Option B: typed top-level fields per middleware._ ✅ discoverable; ❌ `view.ts`
   changes for every new middleware, couples the view to integrations.
-- *Decision:* A (map keyed by middleware name).
+- _Decision:_ A (map keyed by middleware name).
 
 **D4 — rtk placement** → **decided: wrapped into MCP (not host-layer only).**
-- *Option A: inside the MCP loop as output-transform (shell out in core).* ❌
+
+- _Option A: inside the MCP loop as output-transform (shell out in core)._ ❌
   violates the no-shell rule inside core.
-- *Option B: explicitly out-of-scope (host-layer only).* ❌ forfeits
+- _Option B: explicitly out-of-scope (host-layer only)._ ❌ forfeits
   composability with headroom/oauth in one chain.
-- *Option C (chosen): wrap rtk into an MCP server via `@adaptivemcp/mcp-binary`,
-  then chain as a `command-output` middleware.* ✅ composable, shell-out confined
+- _Option C (chosen): wrap rtk into an MCP server via `@adaptivemcp/mcp-binary`,
+  then chain as a `command-output` middleware._ ✅ composable, shell-out confined
   to the sanctioned layer, no core coupling.
 
 **D5 — Ordering / error semantics** → **decided: A (fixed order).**
-- *Option A: fixed order (beforeCall in registration order, afterCall reverse).*
+
+- _Option A: fixed order (beforeCall in registration order, afterCall reverse)._
   ✅ predictable; ❌ can't reorder without re-registering.
-- *Option B: priority field on each middleware.* ✅ flexible; ❌ more API surface.
-- *Decision:* A for v1, add priority later if needed.
+- _Option B: priority field on each middleware._ ✅ flexible; ❌ more API surface.
+- _Decision:_ A for v1, add priority later if needed.
 
 **D6 — Backward compatibility** → **decided: A (built-ins kept alongside).**
-- *Option A: keep `ApprovalGate`/retry as built-in, add middleware seam alongside.*
+
+- _Option A: keep `ApprovalGate`/retry as built-in, add middleware seam alongside._
   ✅ no breaking change to `AdaptiveRuntime`/`ThinClient` consumers; ❌ two paths
   (built-in + middleware) to maintain.
-- *Option B: refactor built-ins into middleware.* ✅ one model; ❌ breaking change
+- _Option B: refactor built-ins into middleware._ ✅ one model; ❌ breaking change
   for current consumers of `runtime.gate()` / `thinClient.run()`.
-- *Decision:* A for the milestone; B is a later cleanup (post-1.0).
+- _Decision:_ A for the milestone; B is a later cleanup (post-1.0).
 
 **D7 — Compressor transport** → **decided: MCP-chaining recommended.**
-- *Option A: MCP-client backed (call `headroom_compress` on an injected MCP
-  client).* ✅ uniform "middleware chains MCP" model; reuses headroom's CCR
+
+- _Option A: MCP-client backed (call `headroom_compress` on an injected MCP
+  client)._ ✅ uniform "middleware chains MCP" model; reuses headroom's CCR
   `headroom_retrieve`; works for any compressor that exposes an MCP server.
-- *Option B: headroom-ai TS SDK `compress()` directly.* ✅ lighter (no MCP server
+- _Option B: headroom-ai TS SDK `compress()` directly._ ✅ lighter (no MCP server
   process); ❌ couples to one vendor's SDK, no CCR tool surface.
-- *Decision:* A (MCP-chaining) as the default; B allowed as a lighter alternative
+- _Decision:_ A (MCP-chaining) as the default; B allowed as a lighter alternative
   impl of the same `Compressor` interface.
 
 **D8 — CCR hash surfacing** → **decided: surface in YAML `middleware` map.**
-- *Decision:* `contributeView` returns `{ hash, savings_percent }` for compressed
+
+- _Decision:_ `contributeView` returns `{ hash, savings_percent }` for compressed
   tools so the agent can call `headroom_retrieve(hash)` to fetch originals. The
   `middleware` map in `ToolMetadataView` carries it.
 
 **D9 — Availability / fallback** → **decided: passthrough on failure.**
-- *Decision:* if `compress()` throws or the compressor MCP is down, the middleware
+
+- _Decision:_ if `compress()` throws or the compressor MCP is down, the middleware
   passes the **original** output through and records a `contributeView` note. The
   execution loop is never broken by compression. (Mirrors headroom's own
   `fallback: true`.)
 
 **D10 — mcp-binary wrapper contract** → **decided: generic CLI→MCP wrapper.**
-- *Decision:* `@adaptivemcp/mcp-binary` is a generic stdio wrapper mapping a
+
+- _Decision:_ `@adaptivemcp/mcp-binary` is a generic stdio wrapper mapping a
   binary's CLI onto MCP tools; rtk is the reference binary (`RtkWrapper`).
   Shelling out is confined to this package only. In-scope binaries: CLI tools
   whose output benefits from in-loop transformation (rtk first; others later).
@@ -768,7 +801,7 @@ record for how that phase's shape was chosen, mirroring §12e's format.
 
 ### 13b. Chosen design
 
-Two-stage split, both stages backend-agnostic *except* the resolver, which is
+Two-stage split, both stages backend-agnostic _except_ the resolver, which is
 where all backend-specific knowledge concentrates:
 
 ```ts
@@ -801,102 +834,109 @@ interface DecodingRecommendation {
 }
 ```
 
-`DecodingAdvisor` (renamed from `SamplingAdvisor`) owns profile *selection*
+`DecodingAdvisor` (renamed from `SamplingAdvisor`) owns profile _selection_
 (intent baseline + telemetry adjustment); `DecodingResolver` owns profile
-*translation* (static tables, no telemetry access, no learning). See D1/D2/D4
+_translation_ (static tables, no telemetry access, no learning). See D1/D2/D4
 below for why they're split this way and D6 for `confidence`/`reasons`.
 
 ### 13c. Open decisions + pros/cons (2026-07-28)
 
 **D1 — Symbolic profile vs. raw params emitted directly** → **decided: symbolic
 profile + separate resolver.**
-- *Option A: advisor emits raw params directly (today's v0 `SamplingAdvisor`).*
+
+- _Option A: advisor emits raw params directly (today's v0 `SamplingAdvisor`)._
   ✅ one hop, simplest to ship (already shipped); ❌ backend-specific knowledge
   leaks into the telemetry/intent layer — doesn't generalize once a second
   backend with different sampler knobs (e.g. `min_p` instead of `top_p`) shows
   up.
-- *Option B (chosen): advisor emits `DecodingProfile`; `DecodingResolver`
-  translates `(profile, capabilities) → ResolvedDecodingSettings`.* ✅ advisor
+- _Option B (chosen): advisor emits `DecodingProfile`; `DecodingResolver`
+  translates `(profile, capabilities) → ResolvedDecodingSettings`._ ✅ advisor
   stays backend-agnostic, translation is isolated, swappable, and table-driven;
   ❌ two hops instead of one, more moving pieces for a v1.
 
 **D2 — Where telemetry plugs into the pipeline** → **decided: telemetry
 adjusts the intent-supplied baseline, it doesn't replace or get replaced by
 it.**
-- *Option A: intent alone determines the profile; telemetry is reporting-only
-  (see 13c D8's analyzer).* ❌ loses the exact failure-rate-driven adjustment
+
+- _Option A: intent alone determines the profile; telemetry is reporting-only
+  (see 13c D8's analyzer)._ ❌ loses the exact failure-rate-driven adjustment
   that motivated `SamplingAdvisor` in the first place — regresses behavior
   that already shipped.
-- *Option B (chosen): observed per-tool failure rate can pull the *effective*
+- _Option B (chosen): observed per-tool failure rate can pull the *effective*
   profile toward `deterministic` regardless of the caller-supplied intent
-  baseline.* ✅ preserves the original value prop, composes rather than
+  baseline._ ✅ preserves the original value prop, composes rather than
   discards a working signal; ❌ needs an explicit composition rule (baseline +
   override, not just "vote") — left as an `DecodingAdvisor` implementation
   detail, not further specified here.
 
 **D3 — Automatic intent classification vs. explicit caller-supplied hint** →
 **decided: explicit hint only, no classifier.**
-- *Option A: classify intent automatically from free text.* ❌ would be the
+
+- _Option A: classify intent automatically from free text._ ❌ would be the
   first ML/statistics dependency anywhere in this codebase (Phase 7 explicitly
   notes "this codebase has no ML/statistics dependencies anywhere") — adds an
   unvalidated new failure mode (misclassification) with nothing yet in place
   to catch it.
-- *Option B (chosen): intent is a caller-supplied hint/parameter (e.g. host
-  passes `"architecture review"` → `balanced` explicitly).* ✅ zero new
+- _Option B (chosen): intent is a caller-supplied hint/parameter (e.g. host
+  passes `"architecture review"` → `balanced` explicitly)._ ✅ zero new
   dependencies, deterministic, trivially testable; ❌ pushes a small UX burden
   onto the caller to supply intent, rather than inferring it for free.
 
 **D4 — Does the resolver learn, or stay static?** → **decided: resolver never
-learns; telemetry only ever feeds profile *selection* (the advisor), never
-profile *translation* (the resolver).**
-- *Option A: let the resolver's own per-backend tables adapt from observed
-  telemetry (e.g. auto-tune what "balanced" maps to on llama.cpp).* ❌
+learns; telemetry only ever feeds profile _selection_ (the advisor), never
+profile _translation_ (the resolver).**
+
+- _Option A: let the resolver's own per-backend tables adapt from observed
+  telemetry (e.g. auto-tune what "balanced" maps to on llama.cpp)._ ❌
   conflates two different kinds of correctness — deterministic backend-
   capability facts vs. probabilistic behavior evidence — and makes resolver
   output non-reproducible without extra bookkeeping.
-- *Option B (chosen): resolver stays pure/static/table-driven and versioned
+- _Option B (chosen): resolver stays pure/static/table-driven and versioned
   (`resolverVersion`); all learning happens one layer up, in *which* profile
-  gets selected, never in *how* a profile resolves to numbers.* ✅ resolver
+  gets selected, never in *how* a profile resolves to numbers._ ✅ resolver
   stays trivially testable and outputs are reproducible given a version; ❌ a
   wrong per-backend mapping requires a manual table edit + version bump, not
   an automatic correction.
 
 **D5 — Migrate vs. deprecate `SamplingRecommendationPayload`** → **decided:
 deprecate, don't migrate.**
-- *Option A: rename/replace the type in place (breaking change).* ❌ it's
+
+- _Option A: rename/replace the type in place (breaking change)._ ❌ it's
   already a shipped public shape (2026-07-28) — breaking any external
   middleware written against it for comparatively little gain, since the
   shape itself doesn't need to change, just its role.
-- *Option B (chosen): keep `SamplingRecommendationPayload` exported and
+- _Option B (chosen): keep `SamplingRecommendationPayload` exported and
   working, mark it `@deprecated`, nest it as `DecodingRecommendation.resolved`;
-  remove only at the next `SPEC_VERSION` major bump.* ✅ gentler migration,
+  remove only at the next `SPEC_VERSION` major bump._ ✅ gentler migration,
   consistent with treating a shipped type as a real public API; ❌ carries a
   legacy type + a `"sampling"` `RecommendationType` member alongside the new
   `"decoding"` one for at least one release (see ROADMAP 8c).
 
 **D6 — Binary apply/ignore vs. confidence-gated override** → **decided: add
 `confidence` + `reasons[]`, host owns the threshold policy.**
-- *Option A: `DecodingRecommendation` is binary — a host either applies it
-  wholesale or ignores it, no granularity.* ❌ no way to express "trust this
+
+- _Option A: `DecodingRecommendation` is binary — a host either applies it
+  wholesale or ignores it, no granularity._ ❌ no way to express "trust this
   only when the evidence is strong," which is exactly the kind of surprise-
   avoidance this feature exists to provide (advisory, never enforced — same
   precedent as `Router`'s model recommendations).
-- *Option B (chosen): `confidence: number` + `reasons: string[]` on
+- _Option B (chosen): `confidence: number` + `reasons: string[]` on
   `DecodingRecommendation`, so a host can pick its own threshold (e.g. only
-  auto-apply above 0.9).* ✅ predictable, host-controlled; ❌ does not itself
-  define a *default* threshold — left to the host, an explicit non-decision.
+  auto-apply above 0.9)._ ✅ predictable, host-controlled; ❌ does not itself
+  define a _default_ threshold — left to the host, an explicit non-decision.
 
 **D7 — Generalize into `ExecutionPolicy` now, or defer?** → **decided:
 defer, not scheduled.**
-- *Option A: build a unifying `ExecutionPolicy` (`ContextProfile`,
+
+- _Option A: build a unifying `ExecutionPolicy` (`ContextProfile`,
   `ToolSelectionProfile`, `RetryProfile`, `TimeoutProfile`, `MemoryProfile`,
-  `CostProfile`) alongside `DecodingProfile` now.* ❌ premature — most of
+  `CostProfile`) alongside `DecodingProfile` now._ ❌ premature — most of
   those already exist as independent, working mechanisms (`RetryPolicy`/
   `Orchestrator` off failure rate, `BudgetPolicy`/`Router` off cost) with no
   shared-abstraction pain today; there would be exactly one real instance
   (Decoding) to generalize a shape from.
-- *Option B (chosen): defer `ExecutionPolicy`; revisit only once a second
-  real profile type is actually being built.* ✅ avoids overfitting a shared
+- _Option B (chosen): defer `ExecutionPolicy`; revisit only once a second
+  real profile type is actually being built._ ✅ avoids overfitting a shared
   shape to a single example; ❌ if unification ever happens, it costs a
   refactor across Decoding + whatever ships second, rather than being
   designed in from the start.
@@ -904,14 +944,15 @@ defer, not scheduled.**
 **D8 — Where the decoding analyzer lives / how it's triggered** → **decided:
 pure computed-on-read report, not a persisted `Recommendation`, deferred
 until 8d telemetry has accumulated.**
-- *Option A: persist the analyzer's suggestion as a `Recommendation` (like
+
+- _Option A: persist the analyzer's suggestion as a `Recommendation` (like
   `DecodingAdvisor`/`Router` do), so it's automatically visible in
-  `tools-metadata.yaml`.* ❌ conflates a one-off diagnostic report — grouped
+  `tools-metadata.yaml`._ ❌ conflates a one-off diagnostic report — grouped
   by (tool, profile, model), not just by tool — with the existing per-tool
   recommendation model; would need a `Recommendation` schema change to carry
   a composite key it wasn't designed for.
-- *Option B (chosen): pure, computed-on-read function/class mirroring
-  `GraphAnalyzer`, invoked explicitly by whoever wants the report, not stored.*
+- _Option B (chosen): pure, computed-on-read function/class mirroring
+  `GraphAnalyzer`, invoked explicitly by whoever wants the report, not stored._
   ✅ no schema strain, matches an existing precedent exactly; ❌ not
   ambiently surfaced anywhere the way advisor recommendations are — must be
   explicitly queried.
@@ -919,34 +960,34 @@ until 8d telemetry has accumulated.**
 ### 13d. Code gaps to close (prerequisites, maps 1:1 to ROADMAP Phase 8)
 
 1. [x] Rename `SamplingAdvisor` → `DecodingAdvisor`; change its output from raw
-   `SamplingRecommendationPayload` to `DecodingProfile` (ROADMAP 8a). Landed
-   as a same-day addition alongside `SamplingAdvisor` (kept, deprecated) —
-   `packages/routing/src/decoding-advisor.ts`.
+       `SamplingRecommendationPayload` to `DecodingProfile` (ROADMAP 8a). Landed
+       as a same-day addition alongside `SamplingAdvisor` (kept, deprecated) —
+       `packages/routing/src/decoding-advisor.ts`.
 2. [x] New `ModelCapabilities` type + `DecodingResolver.resolve()` with at least
-   two backend tables from the start (ROADMAP 8b). Shipped with three
-   (`OPENAI_CAPABILITIES`/`LLAMA_CPP_CAPABILITIES`/`VLLM_CAPABILITIES`) —
-   `packages/routing/src/decoding-resolver.ts`.
+       two backend tables from the start (ROADMAP 8b). Shipped with three
+       (`OPENAI_CAPABILITIES`/`LLAMA_CPP_CAPABILITIES`/`VLLM_CAPABILITIES`) —
+       `packages/routing/src/decoding-resolver.ts`.
 3. [x] New `DecodingRecommendation` wrapper type; `@deprecated` tag on
-   `SamplingRecommendationPayload` (ROADMAP 8c). One correction found during
-   implementation: `resolved` uses a new `ResolvedDecodingSettings` type, not
-   `SamplingRecommendationPayload` as sketched in 13b's snippet above — the
-   deprecated type lacks `minP`/`frequencyPenalty`, which the resolver needs
-   for non-OpenAI-style backends. `ResolvedDecodingSettings` is a strict
-   superset (same field names), so this doesn't change D5's reasoning, just
-   the exact type used.
+       `SamplingRecommendationPayload` (ROADMAP 8c). One correction found during
+       implementation: `resolved` uses a new `ResolvedDecodingSettings` type, not
+       `SamplingRecommendationPayload` as sketched in 13b's snippet above — the
+       deprecated type lacks `minP`/`frequencyPenalty`, which the resolver needs
+       for non-OpenAI-style backends. `ResolvedDecodingSettings` is a strict
+       superset (same field names), so this doesn't change D5's reasoning, just
+       the exact type used.
 4. [x] Structured `reasons[]` trace through the advisor → resolver hand-off
-   (ROADMAP 8f). Shipped as the `reasons: string[]` array only (no separate
-   `trace` object) — `toDecodingRecommendation()` in
-   `packages/routing/src/decoding-resolver.ts` composes it from
-   `Recommendation.rationale.split("; ")`.
-5. [x] Optional `decoding` field on `ToolExecutionEvent`, recording *resolved*
-   values + `resolverVersion` so past decisions stay reproducible after
-   resolver tables change (ROADMAP 8d). **Done 2026-09-29** — plus `usage`
-   (tokens); `AdaptiveRuntime.observeCompleted` forwards both, and the agent
-   records the decoding it applies.
+       (ROADMAP 8f). Shipped as the `reasons: string[]` array only (no separate
+       `trace` object) — `toDecodingRecommendation()` in
+       `packages/routing/src/decoding-resolver.ts` composes it from
+       `Recommendation.rationale.split("; ")`.
+5. [x] Optional `decoding` field on `ToolExecutionEvent`, recording _resolved_
+       values + `resolverVersion` so past decisions stay reproducible after
+       resolver tables change (ROADMAP 8d). **Done 2026-09-29** — plus `usage`
+       (tokens); `AdaptiveRuntime.observeCompleted` forwards both, and the agent
+       records the decoding it applies.
 6. [x] Decoding analyzer as a new, pure, computed-on-read pass (ROADMAP 8e).
-   **Done 2026-09-29** — `DecodingAnalyzer` in `@adaptivemcp/routing`; the agent
-   surfaces it as `/decoding-report`.
+       **Done 2026-09-29** — `DecodingAnalyzer` in `@adaptivemcp/routing`; the agent
+       surfaces it as `/decoding-report`.
 
 **Status:** `decided` for D1-D8; **1-4 done (2026-07-28)**, 5-6 `open` / planned
 — blocked on #4 first accumulating real usage, same shape as §6's stabilization
@@ -1000,7 +1041,7 @@ and every advisory recommendation were designed for. What it exercises today:
 ## 15. Metadata without an events table (2026-09-29)
 
 **Decision (B): pre-aggregate into bounded dimensional metric cells; do not
-store raw events.** The product *is* the folded metadata, so the store now keeps
+store raw events.** The product _is_ the folded metadata, so the store now keeps
 a `metric_cells` rollup (migration 3): each `recordExecution` folds the event
 into cells keyed by `(tool, server, {model?, decodingProfile?, resolverVersion?},
 window)` holding counters, error-code counts, a fixed-bucket duration histogram,
@@ -1011,7 +1052,7 @@ per-call `execution_nodes` table remains the bounded, TTL-pruned drill-down laye
 **Rationale:** an events table is a lossy convenience — we only ever run a few
 queries against it (per-tool failure rate, per-`(tool,model)` latency,
 per-profile effectiveness, cost/trends). Materializing those into bounded cells
-keeps the store rich *and* bounded, with no unbounded event log.
+keeps the store rich _and_ bounded, with no unbounded event log.
 
 **Trade-off:** schema-on-write — a question with no dimension/measure cannot be
 answered retroactively. Mitigations: open-ended `dimensions` JSON (new dims need

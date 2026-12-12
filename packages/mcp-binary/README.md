@@ -25,7 +25,7 @@ Adaptive MCP does **not** chain binaries. It chains **MCP servers**.
   `MiddlewareChain`.
 - A middleware runs `beforeCall` / `afterCall` around a tool invocation. The
   `afterCall` of one middleware sees the output produced by the previous one.
-- The binary wrapper is just *one* node: it turns a CLI subprocess into an MCP
+- The binary wrapper is just _one_ node: it turns a CLI subprocess into an MCP
   tool so it can participate in the chain. The chain itself is protocol-level,
   not process-level.
 
@@ -36,13 +36,13 @@ unless you explicitly route them through the rtk middleware.
 
 ## When / how rtk and headroom run
 
-| | headroom | rtk (via this wrapper) |
-| --- | --- | --- |
-| Native MCP server? | Yes | No — wrapped here |
-| Runs as | MCP server in the chain | CLI subprocess spawned by the wrapper |
-| Trigger | `afterCall` compresses a tool's string output | `rtk_exec` tool runs a command through `rtk gain` |
-| Effect on other tools | Only tools routed through the headroom middleware | Only tools routed through the rtk middleware |
-| Telemetry | `headroom` view in `tools-metadata.yaml` | `rtk_exec` calls recorded like any MCP call |
+|                       | headroom                                          | rtk (via this wrapper)                            |
+| --------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| Native MCP server?    | Yes                                               | No — wrapped here                                 |
+| Runs as               | MCP server in the chain                           | CLI subprocess spawned by the wrapper             |
+| Trigger               | `afterCall` compresses a tool's string output     | `rtk_exec` tool runs a command through `rtk gain` |
+| Effect on other tools | Only tools routed through the headroom middleware | Only tools routed through the rtk middleware      |
+| Telemetry             | `headroom` view in `tools-metadata.yaml`          | `rtk_exec` calls recorded like any MCP call       |
 
 **headroom** is a normal MCP server. Its `HeadroomMiddleware.afterCall` runs
 after a tool returns and compresses the string output (D9: passthrough on
@@ -51,16 +51,16 @@ failure). It never spawns a process.
 **rtk** has no MCP server, so `createRtkWrapper()` wraps the `rtk` CLI into one.
 The wrapper exposes a single `rtk_exec` tool. When a tool in the chain calls
 `rtk_exec`, the wrapper spawns `rtk gain <command>`, captures stdout, and
-returns it. That is the *only* place in Adaptive MCP that spawns a process.
+returns it. That is the _only_ place in Adaptive MCP that spawns a process.
 
 ## Layering: this wrapper is NOT the rtk hook
 
 rtk's own value comes from its **PreToolUse hook** (installed by `rtk init -g`),
-which rewrites an agent's Bash calls (`git status` → `rtk git status`) *before*
+which rewrites an agent's Bash calls (`git status` → `rtk git status`) _before_
 they execute. That hook operates at the **agent's shell layer**.
 
 This MCP wrapper is a **different layer**: it runs rtk as a normal CLI
-subprocess *inside the Adaptive MCP middleware chain*, compressing the output of
+subprocess _inside the Adaptive MCP middleware chain_, compressing the output of
 a tool call that already returned.
 
 ```
@@ -83,7 +83,7 @@ If you already use rtk, Adaptive MCP is **not a nuisance** to your other MCPs:
    on `PATH` (or an explicit `command` path). We never download or install a
    second copy, and we never touch your shell config or hook.
 2. **We verify it's the right package.** A name collision exists: the Rust
-   *Type Kit* crate on crates.io is also called `rtk`. `resolveRtkCommand()`
+   _Type Kit_ crate on crates.io is also called `rtk`. `resolveRtkCommand()`
    probes `rtk --version` and only accepts a binary that prints `rtk <semver>`
    (rtk-ai). If the `rtk` on `PATH` is the wrong package, the wrapper reports
    `wrong-package` and degrades gracefully instead of silently misbehaving.
@@ -100,7 +100,7 @@ If you already use rtk, Adaptive MCP is **not a nuisance** to your other MCPs:
 import { createRtkWrapper, resolveRtkCommand } from "@adaptivemcp/mcp-binary";
 
 const resolution = resolveRtkCommand(); // { status: "found" | "missing" | "wrong-package" }
-const rtk = createRtkWrapper();        // uses the resolved command automatically
+const rtk = createRtkWrapper(); // uses the resolved command automatically
 
 if (!rtk.available) {
   // resolution.detail explains why (missing, or wrong `rtk` package on PATH)
@@ -123,7 +123,7 @@ tool call → TelemetryRecorder → MemoryStore (SQLite)
 `output` and folds it into `ToolStats`. `MiddlewareChain.contributeView()`
 surfaces per-middleware state under the `middleware:` map in
 `tools-metadata.yaml` — e.g. `middleware: { headroom: { hash, savingsPercent } }`.
-rtk's *own* opt-in telemetry (GDPR-gated, off by default) is separate and
+rtk's _own_ opt-in telemetry (GDPR-gated, off by default) is separate and
 untouched; Adaptive MCP only records the MCP-level calls it makes.
 
 ## API

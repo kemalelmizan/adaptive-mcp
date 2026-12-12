@@ -30,7 +30,13 @@ describe("computeMetricDrift", () => {
   it("computes recent-vs-lifetime deltas and a regressing direction", () => {
     const cells = [
       cell({ window: "all", invocations: 20, failures: 2, durationSum: 2000, durationCount: 20 }),
-      cell({ window: "hour:2026-09-29T13", invocations: 5, failures: 3, durationSum: 1000, durationCount: 5 }),
+      cell({
+        window: "hour:2026-09-29T13",
+        invocations: 5,
+        failures: 3,
+        durationSum: 1000,
+        durationCount: 5,
+      }),
     ];
 
     const [drift] = computeMetricDrift(cells);
@@ -43,8 +49,20 @@ describe("computeMetricDrift", () => {
   it("uses the latest hourly window and ignores dimensioned cells", () => {
     const cells = [
       cell({ window: "all", invocations: 10, failures: 1, durationSum: 1000, durationCount: 10 }),
-      cell({ window: "hour:2026-09-29T12", invocations: 2, failures: 0, durationSum: 200, durationCount: 2 }),
-      cell({ window: "hour:2026-09-29T13", invocations: 4, failures: 0, durationSum: 240, durationCount: 4 }),
+      cell({
+        window: "hour:2026-09-29T12",
+        invocations: 2,
+        failures: 0,
+        durationSum: 200,
+        durationCount: 2,
+      }),
+      cell({
+        window: "hour:2026-09-29T13",
+        invocations: 4,
+        failures: 0,
+        durationSum: 240,
+        durationCount: 4,
+      }),
       cell({ window: "all", dimensions: { model: "qwen" }, invocations: 9, failures: 9 }),
     ];
 

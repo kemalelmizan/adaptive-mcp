@@ -27,7 +27,10 @@ const spec: fc.Arbitrary<Spec> = fc.record({
   durationMs: fc.option(fc.integer({ min: 0, max: 20000 }), { nil: undefined }),
   model: fc.option(fc.constantFrom("m1", "m2", "m3"), { nil: undefined }),
   attempts: fc.option(fc.integer({ min: 1, max: 5 }), { nil: undefined }),
-  costAmount: fc.option(fc.integer({ min: 0, max: 1000 }).map((n) => n / 100), { nil: undefined }),
+  costAmount: fc.option(
+    fc.integer({ min: 0, max: 1000 }).map((n) => n / 100),
+    { nil: undefined },
+  ),
 });
 
 function materialize(specs: Spec[]): ToolExecutionEvent[] {
@@ -72,8 +75,7 @@ describe("metric-cell fold (property)", () => {
 
           for (const group of groups.values()) {
             const cell = overallCells.find(
-              (c) =>
-                c.toolName === group[0]!.toolName && c.serverName === group[0]!.serverName,
+              (c) => c.toolName === group[0]!.toolName && c.serverName === group[0]!.serverName,
             );
             expect(cell).toBeDefined();
             if (!cell) continue;
@@ -83,9 +85,7 @@ describe("metric-cell fold (property)", () => {
             expect(cell.attempts).toBe(group.reduce((sum, e) => sum + (e.attempts ?? 1), 0));
             const withDuration = group.filter((e) => e.durationMs !== undefined);
             expect(cell.durationCount).toBe(withDuration.length);
-            expect(cell.durationSum).toBe(
-              group.reduce((sum, e) => sum + (e.durationMs ?? 0), 0),
-            );
+            expect(cell.durationSum).toBe(group.reduce((sum, e) => sum + (e.durationMs ?? 0), 0));
             expect(cell.durationHistogram.reduce((a, b) => a + b, 0)).toBe(cell.durationCount);
 
             // No model collapse with <= 3 distinct models: the model cells must

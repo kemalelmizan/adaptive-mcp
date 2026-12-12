@@ -40,19 +40,19 @@ const forecast = analyzer.getWorkflowForecast(sessionId, workflowId);
 
 ## `GraphAnalyzer` API
 
-| Method | Returns | Purpose |
-| --- | --- | --- |
-| `getCriticalPath(sessionId)` | `CriticalPathResult` | The longest-duration path through the session DAG. |
-| `getBottlenecks(sessionId, topN?)` | `Bottleneck[]` | Slowest nodes by self-plus-descendant duration (default top 5). |
-| `getFanOutAnalysis(sessionId)` | `FanOutReport` | Branching shape: widest fan-out and per-node child counts. |
-| `getFailureCascade(sessionId)` | `FailureCascade[]` | Failures and the healthy descendants they took down. |
-| `getCausalCascade(sessionId)` | `CausalCascade` | Orders failures into root cause vs. downstream symptom using ancestry. |
-| `getCostBreakdown(sessionId)` | `CostBreakdown` | Cost accumulated per node/tool for a session. |
-| `getWorkflowStats(workflowId)` | `WorkflowStats` | Aggregates every session in a workflow (duration, success, cost). |
-| `getWorkflowForecast(sessionId, workflowId)` | `WorkflowForecast` | Historical-baseline projection (duration/cost/failure probability) for an in-progress session. |
-| `detectAntiPatterns(sessionId)` | `AntiPattern[]` | `sequential_bottleneck` and `diamond_dependency` detectors. |
-| `detectCommonPatterns(workflowId, minOccurrences?)` | `WorkflowPattern[]` | Tool sequences repeated across sessions (default ≥ 3). |
-| `detectAnomalies(sessionId)` | `{ type, node, description }[]` | Outlier nodes versus the rest of the session. |
+| Method                                              | Returns                         | Purpose                                                                                        |
+| --------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `getCriticalPath(sessionId)`                        | `CriticalPathResult`            | The longest-duration path through the session DAG.                                             |
+| `getBottlenecks(sessionId, topN?)`                  | `Bottleneck[]`                  | Slowest nodes by self-plus-descendant duration (default top 5).                                |
+| `getFanOutAnalysis(sessionId)`                      | `FanOutReport`                  | Branching shape: widest fan-out and per-node child counts.                                     |
+| `getFailureCascade(sessionId)`                      | `FailureCascade[]`              | Failures and the healthy descendants they took down.                                           |
+| `getCausalCascade(sessionId)`                       | `CausalCascade`                 | Orders failures into root cause vs. downstream symptom using ancestry.                         |
+| `getCostBreakdown(sessionId)`                       | `CostBreakdown`                 | Cost accumulated per node/tool for a session.                                                  |
+| `getWorkflowStats(workflowId)`                      | `WorkflowStats`                 | Aggregates every session in a workflow (duration, success, cost).                              |
+| `getWorkflowForecast(sessionId, workflowId)`        | `WorkflowForecast`              | Historical-baseline projection (duration/cost/failure probability) for an in-progress session. |
+| `detectAntiPatterns(sessionId)`                     | `AntiPattern[]`                 | `sequential_bottleneck` and `diamond_dependency` detectors.                                    |
+| `detectCommonPatterns(workflowId, minOccurrences?)` | `WorkflowPattern[]`             | Tool sequences repeated across sessions (default ≥ 3).                                         |
+| `detectAnomalies(sessionId)`                        | `{ type, node, description }[]` | Outlier nodes versus the rest of the session.                                                  |
 
 All result types (`CriticalPathResult`, `Bottleneck`, `FanOutReport`,
 `FailureCascade`, `CausalCascade`, `AntiPattern`, `CostBreakdown`,

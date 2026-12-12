@@ -40,7 +40,9 @@ function main(): void {
   console.log(runtime.extension.resourceText());
 
   console.log("\nObservation:");
-  console.log("  - `insights.observed_failure_rate` appears only after minInvocations (10) are reached.");
+  console.log(
+    "  - `insights.observed_failure_rate` appears only after minInvocations (10) are reached.",
+  );
   console.log("  - `confidence` rises with sample size (0.5 + n/200, capped at 0.95).");
   console.log("  - `annotation` stays empty because no human has annotated this tool yet.");
 

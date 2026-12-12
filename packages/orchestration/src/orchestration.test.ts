@@ -42,7 +42,9 @@ describe("@adaptivemcp/orchestration", () => {
     orchestrator.planTool("deploy_service");
     const rec = store.getTool("deploy_service")?.recommendations.find((r) => r.type === "workflow");
     expect(rec).toBeDefined();
-    expect((rec?.payload as { retry: { maxAttempts: number } }).retry.maxAttempts).toBeGreaterThan(3);
+    expect((rec?.payload as { retry: { maxAttempts: number } }).retry.maxAttempts).toBeGreaterThan(
+      3,
+    );
   });
 
   it("caps retry attempts at 6", () => {

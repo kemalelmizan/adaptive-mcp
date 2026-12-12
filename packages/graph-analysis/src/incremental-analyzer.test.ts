@@ -21,7 +21,9 @@ describe("@adaptivemcp/graph-analysis IncrementalGraphAnalyzer", () => {
   beforeEach(() => {
     store = new MemoryStore({ path: ":memory:" });
     store.recordExecutionNode(node({ id: "root", durationMs: 100, childrenIds: ["a"] }));
-    store.recordExecutionNode(node({ id: "a", parentId: "root", durationMs: 200, childrenIds: [] }));
+    store.recordExecutionNode(
+      node({ id: "a", parentId: "root", durationMs: 200, childrenIds: [] }),
+    );
   });
 
   afterEach(() => store.close());

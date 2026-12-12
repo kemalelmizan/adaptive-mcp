@@ -31,11 +31,11 @@ const decision = gate.gate("deploy_service");
 
 ### Defaults
 
-| Option | Default |
-| --- | --- |
+| Option              | Default    |
+| ------------------- | ---------- |
 | `confirmRiskLevels` | `["high"]` |
-| `flakyFailureRate` | `0.2` |
-| `minInvocations` | `10` |
+| `flakyFailureRate`  | `0.2`      |
+| `minInvocations`    | `10`       |
 
 ## Open questions
 

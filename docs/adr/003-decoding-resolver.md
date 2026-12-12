@@ -8,8 +8,8 @@ Phase 8a–8f; rationale: `docs/doubts.md` §13 D4.
 Telemetry can suggest a decoding posture (failures → stricter sampling), but raw
 sampler numbers (`temperature`, `top_p`, …) are backend-specific and would leak
 one provider's conventions into the learning core. The project needs to separate
-*choosing a posture* (learned, advisory) from *translating a posture into
-concrete knobs* (mechanical, backend-specific).
+_choosing a posture_ (learned, advisory) from _translating a posture into
+concrete knobs_ (mechanical, backend-specific).
 
 ## Decision
 

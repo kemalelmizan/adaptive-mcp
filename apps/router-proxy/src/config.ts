@@ -115,7 +115,10 @@ export function parseConfig(raw: unknown, source = "config"): RouteConfig {
       if (typeof spec.command !== "string" || !spec.command) {
         fail(source, `backends.${name}.manage.command must be a non-empty string`);
       }
-      if (spec.args !== undefined && (!Array.isArray(spec.args) || !spec.args.every((a) => typeof a === "string"))) {
+      if (
+        spec.args !== undefined &&
+        (!Array.isArray(spec.args) || !spec.args.every((a) => typeof a === "string"))
+      ) {
         fail(source, `backends.${name}.manage.args must be a list of strings`);
       }
       if (spec.env !== undefined) {
@@ -126,7 +129,10 @@ export function parseConfig(raw: unknown, source = "config"): RouteConfig {
           fail(source, `backends.${name}.manage.env must map names to strings (or null to unset)`);
         }
       }
-      if (spec.baseURL !== undefined && (typeof spec.baseURL !== "string" || !/^https?:\/\//.test(spec.baseURL))) {
+      if (
+        spec.baseURL !== undefined &&
+        (typeof spec.baseURL !== "string" || !/^https?:\/\//.test(spec.baseURL))
+      ) {
         fail(source, `backends.${name}.manage.baseURL must be an http(s) URL`);
       }
       if (spec.readyPath !== undefined && typeof spec.readyPath !== "string") {
@@ -134,7 +140,10 @@ export function parseConfig(raw: unknown, source = "config"): RouteConfig {
       }
       for (const key of ["startTimeoutMs", "idleTimeoutMs"] as const) {
         const timeout = spec[key];
-        if (timeout !== undefined && (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout < 0)) {
+        if (
+          timeout !== undefined &&
+          (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout < 0)
+        ) {
           fail(source, `backends.${name}.manage.${key} must be a non-negative number`);
         }
       }
@@ -160,7 +169,8 @@ export function parseConfig(raw: unknown, source = "config"): RouteConfig {
 
   for (const [name, backend] of Object.entries(backends)) {
     for (const target of backend.fallback ?? []) {
-      if (!(target in backends)) fail(source, `backends.${name}.fallback names unknown backend "${target}"`);
+      if (!(target in backends))
+        fail(source, `backends.${name}.fallback names unknown backend "${target}"`);
     }
   }
 

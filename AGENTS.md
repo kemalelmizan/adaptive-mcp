@@ -244,21 +244,13 @@ packages' worth — and 34 type errors had accumulated there: a private field a
 test reached through, a `PackageJson` type missing `description`, and two
 argument-reading bugs in the release scripts.
 
-**Prettier caveat.** `pnpm format` (`prettier --write .`) rewrites files you did
-not touch: the committed tree predates the current prettier's output for TS
-argument wrapping and for markdown (`*` bullets and `*emphasis*` become `-` and
-`_emphasis_`), and **no prettier version in the declared range is clean** (#49
-measured 98–116 unformatted files across 3.3.3 / 3.5.3 / 3.7.4 / 3.9.5, and 114
-with `printWidth: 120`). Run prettier on the files a change already touches, never
-as a blanket sweep — a blanket run buries the real change in cosmetic churn across
-~98 files.
-
-`pnpm format:check` enforces exactly that rule in the local check runner (`scripts/check-format.mjs`): a
-**new** file, or a file that was already clean at the merge base, must be formatted;
-a file that was already drifting is listed as a warning and not gated. So the gate now
-catches formatting regressions without a mass reformat, and it will never fail you
-for drift you did not introduce. The gate compares against `origin/main` by default;
-set `FORMAT_BASE=<ref>` to compare against something else.
+**Formatting is gated.** The tree was normalized once (2026-12-13, #49) and prettier
+is pinned to the exact version that produced it (3.9.5), so `pnpm format` is a no-op on
+a clean tree and `pnpm format:check` (`prettier --check .`) runs in `scripts/ci.sh`.
+The mass reformat is listed in `.git-blame-ignore-revs`; enable it per clone with
+`git config blame.ignoreRevsFile .git-blame-ignore-revs`. Package-manager files
+(`pnpm-lock.yaml`, `pnpm-workspace.yaml`) and build output are in `.prettierignore`:
+their owner rewrites them.
 
 **No hosted gates, one hosted release step.** GitHub Actions runs only
 `.github/workflows/release.yml`, which publishes a pushed `v*` (workspace) or

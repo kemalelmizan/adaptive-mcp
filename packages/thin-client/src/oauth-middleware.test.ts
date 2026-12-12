@@ -44,14 +44,23 @@ describe("OAuthMiddleware", () => {
 
   it("handleCallback exchanges a code when the state matches", async () => {
     const fetchMock = vi.fn(async () =>
-      jsonResponse({ access_token: "at", refresh_token: "rt", expires_in: 3600, token_type: "Bearer" }),
+      jsonResponse({
+        access_token: "at",
+        refresh_token: "rt",
+        expires_in: 3600,
+        token_type: "Bearer",
+      }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const store = new InMemoryOAuthTokenStore();
     const middleware = new OAuthMiddleware(store, { github: config });
 
     const url = new URL(await middleware.authorize("github"));
-    const token = await middleware.handleCallback("github", "code123", url.searchParams.get("state")!);
+    const token = await middleware.handleCallback(
+      "github",
+      "code123",
+      url.searchParams.get("state")!,
+    );
 
     expect(token.accessToken).toBe("at");
     expect(await store.getToken("github")).toMatchObject({ accessToken: "at", refreshToken: "rt" });
@@ -60,7 +69,9 @@ describe("OAuthMiddleware", () => {
 
   it("handleCallback rejects an unknown/forged state (CSRF)", async () => {
     const middleware = new OAuthMiddleware(new InMemoryOAuthTokenStore(), { github: config });
-    await expect(middleware.handleCallback("github", "code", "not-issued")).rejects.toThrow(/state/);
+    await expect(middleware.handleCallback("github", "code", "not-issued")).rejects.toThrow(
+      /state/,
+    );
   });
 
   it("handleCallback rejects a state issued for another server", async () => {
@@ -85,14 +96,18 @@ describe("OAuthMiddleware", () => {
   });
 
   it("beforeCall is a no-op for servers that don't require OAuth", async () => {
-    const middleware = new OAuthMiddleware(new InMemoryOAuthTokenStore(), { github: config }, ["github"]);
+    const middleware = new OAuthMiddleware(new InMemoryOAuthTokenStore(), { github: config }, [
+      "github",
+    ]);
     const planned = call("other");
     await middleware.beforeCall(planned);
     expect(planned.credentials).toBeUndefined();
   });
 
   it("beforeCall throws when no token is available", async () => {
-    const middleware = new OAuthMiddleware(new InMemoryOAuthTokenStore(), { github: config }, ["github"]);
+    const middleware = new OAuthMiddleware(new InMemoryOAuthTokenStore(), { github: config }, [
+      "github",
+    ]);
     await expect(middleware.beforeCall(call("github"))).rejects.toThrow(/No valid OAuth token/);
   });
 
@@ -100,7 +115,11 @@ describe("OAuthMiddleware", () => {
     const fetchMock = vi.fn(async () => jsonResponse({ access_token: "new", expires_in: 3600 }));
     vi.stubGlobal("fetch", fetchMock);
     const store = new InMemoryOAuthTokenStore();
-    await store.setToken("github", { accessToken: "old", refreshToken: "rt", expiresAt: Date.now() + 1000 });
+    await store.setToken("github", {
+      accessToken: "old",
+      refreshToken: "rt",
+      expiresAt: Date.now() + 1000,
+    });
     const middleware = new OAuthMiddleware(store, { github: config }, ["github"]);
 
     const planned = call("github");
@@ -110,7 +129,9 @@ describe("OAuthMiddleware", () => {
   });
 
   it("refreshes on a 401 without throwing", async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ access_token: "after401", expires_in: 3600 }));
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ access_token: "after401", expires_in: 3600 }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const store = new InMemoryOAuthTokenStore();
     await store.setToken("github", {
@@ -127,7 +148,9 @@ describe("OAuthMiddleware", () => {
   });
 
   it("contributeView lists configured and required servers", () => {
-    const middleware = new OAuthMiddleware(new InMemoryOAuthTokenStore(), { github: config }, ["github"]);
+    const middleware = new OAuthMiddleware(new InMemoryOAuthTokenStore(), { github: config }, [
+      "github",
+    ]);
     expect(middleware.contributeView()).toEqual({
       configuredServers: ["github"],
       requiredServers: ["github"],

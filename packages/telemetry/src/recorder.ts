@@ -45,11 +45,10 @@ export class TelemetryRecorder {
     result: { durationMs?: number; output?: unknown; cost?: ToolExecutionEvent["cost"] },
     extra: Partial<ToolExecutionEvent> = {},
   ): ToolExecutionEvent {
-    const event = createToolEvent(
-      { ...this.defaultContext, ...ctx },
-      "completed",
-      { ...result, ...extra },
-    );
+    const event = createToolEvent({ ...this.defaultContext, ...ctx }, "completed", {
+      ...result,
+      ...extra,
+    });
     this.store.record(event);
     return event;
   }
@@ -59,11 +58,10 @@ export class TelemetryRecorder {
     error: { message: string; code?: string },
     extra: Partial<ToolExecutionEvent> = {},
   ): ToolExecutionEvent {
-    const event = createToolEvent(
-      { ...this.defaultContext, ...ctx },
-      "failed",
-      { error, ...extra },
-    );
+    const event = createToolEvent({ ...this.defaultContext, ...ctx }, "failed", {
+      error,
+      ...extra,
+    });
     this.store.record(event);
     return event;
   }
@@ -71,7 +69,9 @@ export class TelemetryRecorder {
   /** Start a new workflow root node. */
   startWorkflow(ctx: ToolEventContext & { workflowId?: string }): ExecutionNode {
     if (!this.memory) {
-      throw new Error("Graph tracking requires MemoryStore. Pass `memory` to TelemetryRecorder options.");
+      throw new Error(
+        "Graph tracking requires MemoryStore. Pass `memory` to TelemetryRecorder options.",
+      );
     }
     const sessionId = ctx.sessionId ?? crypto.randomUUID();
     const node: ExecutionNode = {
@@ -94,7 +94,9 @@ export class TelemetryRecorder {
   /** Start a child node (automatically links to parent). */
   startChild(ctx: ToolEventContext, parentId: string): ExecutionNode {
     if (!this.memory) {
-      throw new Error("Graph tracking requires MemoryStore. Pass `memory` to TelemetryRecorder options.");
+      throw new Error(
+        "Graph tracking requires MemoryStore. Pass `memory` to TelemetryRecorder options.",
+      );
     }
     const parent = this.memory.getExecutionNode(parentId);
     if (!parent) {
@@ -121,7 +123,10 @@ export class TelemetryRecorder {
   }
 
   /** Complete a node by ID. */
-  completeNode(nodeId: string, result: { durationMs: number; output?: unknown; cost?: ToolExecutionEvent["cost"] }): ExecutionNode | undefined {
+  completeNode(
+    nodeId: string,
+    result: { durationMs: number; output?: unknown; cost?: ToolExecutionEvent["cost"] },
+  ): ExecutionNode | undefined {
     if (!this.memory) return undefined;
     const node = this.memory.getExecutionNode(nodeId);
     if (!node) return undefined;

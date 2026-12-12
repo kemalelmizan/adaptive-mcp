@@ -36,7 +36,10 @@ export async function runClient(): Promise<void> {
   for (let i = 0; i < 5; i++) {
     await client.callTool({ name: "search_customer", arguments: { customerId: `c-${i}` } });
   }
-  await client.callTool({ name: "deploy_service", arguments: { environment: "prod", version: "1.0.0" } });
+  await client.callTool({
+    name: "deploy_service",
+    arguments: { environment: "prod", version: "1.0.0" },
+  });
 
   const res = await client.readResource({ uri: TOOLS_METADATA_RESOURCE_URI });
   const text = (res.contents[0] as { text: string }).text;
@@ -51,7 +54,10 @@ export async function runClient(): Promise<void> {
 /** Phase 11.1/11.2 demo: paginated resource read + live subscribe/notify. */
 async function demoExecutionGraphResource(client: Client): Promise<void> {
   // Call the tool twice in one session so the graph has 2 nodes to paginate over.
-  const first = await client.callTool({ name: "search_customer", arguments: { customerId: "graph-demo" } });
+  const first = await client.callTool({
+    name: "search_customer",
+    arguments: { customerId: "graph-demo" },
+  });
   const firstText = (first.content as Array<{ text: string }>)[0]?.text ?? "";
   const sessionId = extractSessionId(firstText);
   if (!sessionId) {
@@ -70,7 +76,10 @@ async function demoExecutionGraphResource(client: Client): Promise<void> {
   // Continue the *same* session (the demo tool accepts an explicit `sessionId`
   // to make this possible) so the server's `notifyExecutionGraphUpdated` call
   // matches this subscription's uri and actually fires.
-  await client.callTool({ name: "search_customer", arguments: { customerId: "graph-demo-2", sessionId } });
+  await client.callTool({
+    name: "search_customer",
+    arguments: { customerId: "graph-demo-2", sessionId },
+  });
   await new Promise((resolve) => setTimeout(resolve, 50)); // let the notification arrive
   console.log(`subscribed and received a resources/updated notification: ${notified}`);
   await client.unsubscribeResource({ uri });
@@ -80,7 +89,9 @@ async function demoExecutionGraphResource(client: Client): Promise<void> {
   const page1Doc = JSON.parse((page1.contents[0] as { text: string }).text);
   console.log(`page 1: ${page1Doc.nodes.length} node(s), next_cursor=${page1Doc.next_cursor}`);
 
-  const page2 = await client.readResource({ uri: `${uri}?pageSize=1&cursor=${page1Doc.next_cursor}` });
+  const page2 = await client.readResource({
+    uri: `${uri}?pageSize=1&cursor=${page1Doc.next_cursor}`,
+  });
   const page2Doc = JSON.parse((page2.contents[0] as { text: string }).text);
   console.log(`page 2: ${page2Doc.nodes.length} node(s), next_cursor=${page2Doc.next_cursor}`);
 }

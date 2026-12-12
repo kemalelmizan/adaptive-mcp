@@ -6,7 +6,7 @@
 
 Adaptive MCP keeps rich, queryable per-tool metadata so a host can learn from
 observed behavior. The obvious design is an append-only `events` table plus
-on-read aggregation. But the metadata is the *product*: it is projected into the
+on-read aggregation. But the metadata is the _product_: it is projected into the
 `dev.adaptivemcp/tools-metadata` view and reported to governing servers, so the
 store should be bounded and cheap to read, not an ever-growing log. An events
 table also invites raw-value retention, which conflicts with the security stance

@@ -8,7 +8,11 @@ function event(overrides: Partial<ToolExecutionEvent>): ToolExecutionEvent {
     toolName: "deploy",
     timestamp: new Date().toISOString(),
     status: "completed",
-    decoding: { profile: "deterministic", resolverVersion: "1.0.0", resolved: { temperature: 0.2 } },
+    decoding: {
+      profile: "deterministic",
+      resolverVersion: "1.0.0",
+      resolved: { temperature: 0.2 },
+    },
     ...overrides,
   };
 }

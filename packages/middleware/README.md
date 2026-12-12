@@ -83,14 +83,14 @@ package never imports the MCP SDK directly) and surfaces `hash` +
 
 ## API
 
-| Export | Purpose |
-| --- | --- |
-| `Middleware` | The plugin interface: `init` / `beforeCall` / `afterCall` / `onError` / `contributeView`. |
-| `MiddlewareChain` | Runs registered middleware hooks in fixed order around a tool call. |
-| `PlannedCall` / `CallResult` / `MiddlewareContext` | Shapes passed to each hook. |
-| `Compressor` | Transport-agnostic `compress(content, opts) -> { compressed, hash, savingsPercent }` seam. |
-| `McpHeadroomCompressor` | `Compressor` implementation backed by an injected MCP client's `headroom_compress` tool. |
-| `HeadroomMiddleware` | `afterCall` middleware that compresses textual output via a `Compressor`. |
+| Export                                             | Purpose                                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `Middleware`                                       | The plugin interface: `init` / `beforeCall` / `afterCall` / `onError` / `contributeView`.  |
+| `MiddlewareChain`                                  | Runs registered middleware hooks in fixed order around a tool call.                        |
+| `PlannedCall` / `CallResult` / `MiddlewareContext` | Shapes passed to each hook.                                                                |
+| `Compressor`                                       | Transport-agnostic `compress(content, opts) -> { compressed, hash, savingsPercent }` seam. |
+| `McpHeadroomCompressor`                            | `Compressor` implementation backed by an injected MCP client's `headroom_compress` tool.   |
+| `HeadroomMiddleware`                               | `afterCall` middleware that compresses textual output via a `Compressor`.                  |
 
 ## License
 

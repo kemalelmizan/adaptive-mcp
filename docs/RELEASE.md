@@ -10,11 +10,11 @@ separate, slow step that does not need the npm 2FA OTP, so it is kept out of
 the publish path. A tag-triggered workflow can perform the upload instead (Flow C),
 using npm trusted publishing rather than a credential:
 
-| Step | Command | What it does |
-| --- | --- | --- |
-| Build (separate) | `pnpm build:publishable` | Compile `dist/` for every publishable package. No OTP needed. Run this BEFORE releasing. |
-| Release | `scripts/release.ts` | Version (Changesets) → `npm publish` **every publishable package whose version isn't on the registry yet** (the changed set, including cascaded dependents). |
-| Record | `scripts/version-release.ts` | After publish: commit the version bump, create an annotated `vX.Y.Z` tag, push `--follow-tags`. |
+| Step             | Command                      | What it does                                                                                                                                                 |
+| ---------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Build (separate) | `pnpm build:publishable`     | Compile `dist/` for every publishable package. No OTP needed. Run this BEFORE releasing.                                                                     |
+| Release          | `scripts/release.ts`         | Version (Changesets) → `npm publish` **every publishable package whose version isn't on the registry yet** (the changed set, including cascaded dependents). |
+| Record           | `scripts/version-release.ts` | After publish: commit the version bump, create an annotated `vX.Y.Z` tag, push `--follow-tags`.                                                              |
 
 Publishable set (defined once in `scripts/lib/workspace.ts` →
 `PUBLISHABLE_PACKAGES`): every `@adaptivemcp/*` package listed there. `examples`
@@ -62,8 +62,8 @@ know about each other.
 - `git push --follow-tags` pushes the commit **and** the tag together.
 - The base branch is `main`. Changesets' `baseBranch` is `main`.
 
-**Key takeaway:** npm owns *what users install*; GitHub tags own *what the
-source looked like at that version*. Keep them in sync by tagging the exact
+**Key takeaway:** npm owns _what users install_; GitHub tags own _what the
+source looked like at that version_. Keep them in sync by tagging the exact
 commit that contains the version bump.
 
 ---
@@ -117,7 +117,7 @@ safer path if you want to confirm the publish succeeded before creating history.
 `version-release.ts` refuses to tag while any package in scope is missing from the
 registry (#55), so the split flow cannot record a release npm cannot serve.
 `--skip-verify` tags anyway, for when the registry itself cannot be read — and in the
-tag-first flow below, where the workflow publishes *after* the tag, so nothing can be on npm
+tag-first flow below, where the workflow publishes _after_ the tag, so nothing can be on npm
 yet. Both branches are
 pinned by `scripts/lib/release-gate.test.ts` — the decision lives in
 `scripts/lib/release-gate.ts` with the registry checker injected, so removing the refusal
@@ -284,15 +284,15 @@ With Flow A / `version-release.ts`, the commit and tag are already pushed via
 
 ## When to commit, when to push
 
-| Moment | Commit? | Push? | Who does it |
-| --- | --- | --- | --- |
-| Authoring a changeset | ✅ yes | ✅ yes (normal PR flow) | you |
-| Version bump (`package.json`/`CHANGELOG.md`) | ✅ yes | ✅ yes | `release.ts --tag` → `version-release.ts` (or you, manually) |
-| The `vX.Y.Z` tag | n/a (tag, not commit) | ✅ yes | `version-release.ts` via `git push --follow-tags` |
-| The npm publish | ❌ no (registry, not git) | ❌ no | `npm publish` |
+| Moment                                       | Commit?                   | Push?                   | Who does it                                                  |
+| -------------------------------------------- | ------------------------- | ----------------------- | ------------------------------------------------------------ |
+| Authoring a changeset                        | ✅ yes                    | ✅ yes (normal PR flow) | you                                                          |
+| Version bump (`package.json`/`CHANGELOG.md`) | ✅ yes                    | ✅ yes                  | `release.ts --tag` → `version-release.ts` (or you, manually) |
+| The `vX.Y.Z` tag                             | n/a (tag, not commit)     | ✅ yes                  | `version-release.ts` via `git push --follow-tags`            |
+| The npm publish                              | ❌ no (registry, not git) | ❌ no                   | `npm publish`                                                |
 
 **Rule of thumb:** commit the changeset as part of normal development. The
-*version-bump commit* and the *tag* are created by the release tooling at publish
+_version-bump commit_ and the _tag_ are created by the release tooling at publish
 time and pushed together. **Never push the version bump before the publish
 succeeds**. Otherwise GitHub would show a tag for a version that doesn't exist
 on npm.
@@ -327,6 +327,7 @@ NPM_OTP=123456 node scripts/release.ts --tag     # env var
   `--continue` skips the changeset/version step (already applied), accepts a tree
   that holds only the version bump, and republishes just the packages still
   missing from npm. Packages already on the registry stay published.
+
 - **The registry is eventually consistent.** Immediately after a publish,
   `npm view` can still return the previous `latest` (or 404 for a brand-new
   package) for seconds to minutes. Do not treat that as a failure — `release.ts`
@@ -411,11 +412,12 @@ node scripts/release.ts --packages extension --tag --otp <CODE>
 ```
 
 Notes:
+
 - Unknown package names are rejected up front with a list of valid packages.
 - Already-published versions are skipped (resume-safe), so re-running after an
   expired OTP only publishes what's left.
-- `--packages` is independent of `--no-version`: `--no-version` publishes *all*
-  publishable packages, while `--packages` publishes *only* the named ones.
+- `--packages` is independent of `--no-version`: `--no-version` publishes _all_
+  publishable packages, while `--packages` publishes _only_ the named ones.
   Don't use both.
 - Because it skips `changeset version`, there is no version bump — only publish.
   Use this for re-releasing a specific package whose `dist/` you've rebuilt, or
@@ -486,35 +488,35 @@ node scripts/release.ts --packages extension,runtime --otp <CODE>
 
 ## Flags
 
-| Flag | Script | Effect |
-| --- | --- | --- |
-| `--dry-run` | `release.ts` | `changeset status` preview only; no build, no version bump, no publish, tree unchanged. |
-| `--no-version` | `release.ts` | Skip `changeset version`; publish ALL publishable packages as-is (republish). |
-| `--continue` | `release.ts` | Resume a partially-failed release: skip `changeset version`, allow a tree holding only the version bump, publish every still-unpublished package. Combine with `--otp <NEW>` (and optionally `--tag`). |
-| `--packages a,b` | `release.ts` | Manual override: publish ONLY the named packages (bare `extension` or `@adaptivemcp/extension`), using their current versions. Skips the changeset version step. |
-| `--tag` | `release.ts` | After publish, commit bump + tag + push (via `version-release.ts --packages …`). |
-| `--otp <CODE>` | `release.ts` | Pass npm 2FA one-time password to `npm publish`. |
-| `NPM_OTP` | `release.ts` | Env-var alternative to `--otp`. |
-| `--packages a,b` | `version-release.ts` | Scope the release version/tag to these packages (set automatically by `--tag`). |
-| `--no-push` | `version-release.ts` | Commit + tag locally, don't push. |
-| `--dry-run` | `version-release.ts` | Preview git ops, no changes. |
-| `--skip-verify` | `version-release.ts` | Tag without checking that every package is on npm (when the registry cannot be read, or in the tag-first flow where the workflow publishes after the tag). |
+| Flag             | Script               | Effect                                                                                                                                                                                                 |
+| ---------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--dry-run`      | `release.ts`         | `changeset status` preview only; no build, no version bump, no publish, tree unchanged.                                                                                                                |
+| `--no-version`   | `release.ts`         | Skip `changeset version`; publish ALL publishable packages as-is (republish).                                                                                                                          |
+| `--continue`     | `release.ts`         | Resume a partially-failed release: skip `changeset version`, allow a tree holding only the version bump, publish every still-unpublished package. Combine with `--otp <NEW>` (and optionally `--tag`). |
+| `--packages a,b` | `release.ts`         | Manual override: publish ONLY the named packages (bare `extension` or `@adaptivemcp/extension`), using their current versions. Skips the changeset version step.                                       |
+| `--tag`          | `release.ts`         | After publish, commit bump + tag + push (via `version-release.ts --packages …`).                                                                                                                       |
+| `--otp <CODE>`   | `release.ts`         | Pass npm 2FA one-time password to `npm publish`.                                                                                                                                                       |
+| `NPM_OTP`        | `release.ts`         | Env-var alternative to `--otp`.                                                                                                                                                                        |
+| `--packages a,b` | `version-release.ts` | Scope the release version/tag to these packages (set automatically by `--tag`).                                                                                                                        |
+| `--no-push`      | `version-release.ts` | Commit + tag locally, don't push.                                                                                                                                                                      |
+| `--dry-run`      | `version-release.ts` | Preview git ops, no changes.                                                                                                                                                                           |
+| `--skip-verify`  | `version-release.ts` | Tag without checking that every package is on npm (when the registry cannot be read, or in the tag-first flow where the workflow publishes after the tag).                                             |
 
 > **Build is never a flag** — it's the separate `pnpm build:publishable` step
 > you run before `release.ts`. The release script has no build flag by design.
 
 ## Troubleshooting
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| `[release] working tree is dirty` | Uncommitted changes (often a prior bump) | Commit or stash, then re-run. |
-| `npm error code EOTP` | 2FA required, no OTP supplied | Re-run with `--otp <CODE>` (fresh code). Build is separate, so the OTP only gates publish. |
-| Publish failed partway (some packages missing on npm) | OTP expired mid-run (the run waits for all and exits non-zero without tagging) | `node scripts/release.ts --continue --otp <NEW_CODE>`. Both scripts verify the registry before tagging, so the tag waits until every package is live. |
-| A just-published version still shows as missing/old in `npm view` | Registry read propagation lag (eventual consistency) | Wait a minute and re-check. `release.ts` treats `EPUBLISHCONFLICT` as already-published, so it never false-fails on a lagging read. |
-| `cannot publish over the previously published version` | Should no longer occur | `release.ts` now skips already-published versions automatically. If you still see it, check `NPM_TOKEN`/registry and the package name. |
-| `npm publish` ships stale/old `dist/` | Forgot the separate build step | Run `pnpm build:publishable` before `release.ts`. `dist/` is gitignored, so the release does NOT rebuild. |
-| `release.ts` published more packages than expected | Cascaded internal dependents bumped by Changesets (`updateInternalDependencies`) | Expected: every publishable package whose version changed is published, including dependents and first-time publishes. To publish only specific packages, use `--packages a,b`. |
-| `release.ts` published nothing | No pending changesets | Author a changeset, or pass `--no-version` to republish all publishable packages. |
-| npm page shows no README | `README.md` missing from `files` | Add `"README.md"` to the package's `files` allowlist, rebuild, republish. |
-| Tag exists but version missing on npm | Tagged without checking the registry (possible before #55) | Confirm with `npm view <pkg>@<version>`; publish the missing versions (`node scripts/release.ts --continue --otp <CODE>`). If they match the tag afterwards, keep the tag — it names the release, not the publish time. |
-| `pnpm: command not found` / wrong version | pnpm not pinned | `eval "$(fnm env)" && fnm use 26`; use the pinned pnpm 11+. |
+| Symptom                                                           | Cause                                                                            | Fix                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[release] working tree is dirty`                                 | Uncommitted changes (often a prior bump)                                         | Commit or stash, then re-run.                                                                                                                                                                                           |
+| `npm error code EOTP`                                             | 2FA required, no OTP supplied                                                    | Re-run with `--otp <CODE>` (fresh code). Build is separate, so the OTP only gates publish.                                                                                                                              |
+| Publish failed partway (some packages missing on npm)             | OTP expired mid-run (the run waits for all and exits non-zero without tagging)   | `node scripts/release.ts --continue --otp <NEW_CODE>`. Both scripts verify the registry before tagging, so the tag waits until every package is live.                                                                   |
+| A just-published version still shows as missing/old in `npm view` | Registry read propagation lag (eventual consistency)                             | Wait a minute and re-check. `release.ts` treats `EPUBLISHCONFLICT` as already-published, so it never false-fails on a lagging read.                                                                                     |
+| `cannot publish over the previously published version`            | Should no longer occur                                                           | `release.ts` now skips already-published versions automatically. If you still see it, check `NPM_TOKEN`/registry and the package name.                                                                                  |
+| `npm publish` ships stale/old `dist/`                             | Forgot the separate build step                                                   | Run `pnpm build:publishable` before `release.ts`. `dist/` is gitignored, so the release does NOT rebuild.                                                                                                               |
+| `release.ts` published more packages than expected                | Cascaded internal dependents bumped by Changesets (`updateInternalDependencies`) | Expected: every publishable package whose version changed is published, including dependents and first-time publishes. To publish only specific packages, use `--packages a,b`.                                         |
+| `release.ts` published nothing                                    | No pending changesets                                                            | Author a changeset, or pass `--no-version` to republish all publishable packages.                                                                                                                                       |
+| npm page shows no README                                          | `README.md` missing from `files`                                                 | Add `"README.md"` to the package's `files` allowlist, rebuild, republish.                                                                                                                                               |
+| Tag exists but version missing on npm                             | Tagged without checking the registry (possible before #55)                       | Confirm with `npm view <pkg>@<version>`; publish the missing versions (`node scripts/release.ts --continue --otp <CODE>`). If they match the tag afterwards, keep the tag — it names the release, not the publish time. |
+| `pnpm: command not found` / wrong version                         | pnpm not pinned                                                                  | `eval "$(fnm env)" && fnm use 26`; use the pinned pnpm 11+.                                                                                                                                                             |

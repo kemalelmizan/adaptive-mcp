@@ -77,21 +77,21 @@ Registered middleware run around `observeCompleted`'s YAML sync via
 
 ## API
 
-| Member | Purpose |
-| --- | --- |
-| `memory` | The backing `Store` (defaults to an in-memory `MemoryStore`). |
-| `telemetry` | `TelemetryRecorder` — records tool execution events. |
-| `evaluator` | `Evaluator` — derives insights from telemetry. |
-| `router` | `Router` — model/routing recommendations. |
-| `orchestrator` | `Orchestrator` — composition/retry recommendations. |
-| `approval` | `ApprovalGate` — enforcement decisions. |
-| `extension` | `ExtensionController` — derives the YAML `tools-metadata` view. |
-| `middleware` | `MiddlewareChain` — pluggable `beforeCall`/`afterCall`/`onError` hooks. |
-| `use(mw)` | Register a middleware. Returns `this` for chaining. |
-| `observeCompleted(input)` | Record a completed/failed call, evaluate, and re-sync the YAML view. |
-| `startWorkflow`/`startChild`/`completeNode`/`failNode` | Execution-graph tracking (requires `enableGraph: true`). |
-| `gate(toolName, serverName?)` | Enforcement hook: decide whether a planned call may proceed. |
-| `close()` | Close the backing store. |
+| Member                                                 | Purpose                                                                 |
+| ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `memory`                                               | The backing `Store` (defaults to an in-memory `MemoryStore`).           |
+| `telemetry`                                            | `TelemetryRecorder` — records tool execution events.                    |
+| `evaluator`                                            | `Evaluator` — derives insights from telemetry.                          |
+| `router`                                               | `Router` — model/routing recommendations.                               |
+| `orchestrator`                                         | `Orchestrator` — composition/retry recommendations.                     |
+| `approval`                                             | `ApprovalGate` — enforcement decisions.                                 |
+| `extension`                                            | `ExtensionController` — derives the YAML `tools-metadata` view.         |
+| `middleware`                                           | `MiddlewareChain` — pluggable `beforeCall`/`afterCall`/`onError` hooks. |
+| `use(mw)`                                              | Register a middleware. Returns `this` for chaining.                     |
+| `observeCompleted(input)`                              | Record a completed/failed call, evaluate, and re-sync the YAML view.    |
+| `startWorkflow`/`startChild`/`completeNode`/`failNode` | Execution-graph tracking (requires `enableGraph: true`).                |
+| `gate(toolName, serverName?)`                          | Enforcement hook: decide whether a planned call may proceed.            |
+| `close()`                                              | Close the backing store.                                                |
 
 ## License
 

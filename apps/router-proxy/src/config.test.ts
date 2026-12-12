@@ -47,7 +47,9 @@ describe("router config", () => {
     const document = valid() as { models: Record<string, unknown> };
     document.models["adaptive/typo"] = { backend: "codr" };
 
-    expect(() => parseConfig(document)).toThrow(/models\.adaptive\/typo\.backend names unknown backend "codr"/);
+    expect(() => parseConfig(document)).toThrow(
+      /models\.adaptive\/typo\.backend names unknown backend "codr"/,
+    );
   });
 
   it("rejects a fallback that names a backend that does not exist", () => {

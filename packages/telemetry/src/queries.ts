@@ -28,14 +28,9 @@ export function computeToolStats(
     .map((e) => e.durationMs)
     .filter((d): d is number => typeof d === "number");
   const avgDurationMs =
-    durations.length > 0
-      ? durations.reduce((a, b) => a + b, 0) / durations.length
-      : null;
+    durations.length > 0 ? durations.reduce((a, b) => a + b, 0) / durations.length : null;
 
-  const totalCost = outcomes.reduce(
-    (sum, e) => sum + (e.cost?.amount ?? 0),
-    0,
-  );
+  const totalCost = outcomes.reduce((sum, e) => sum + (e.cost?.amount ?? 0), 0);
 
   return {
     toolName,

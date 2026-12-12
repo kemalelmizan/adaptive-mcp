@@ -152,8 +152,14 @@ export class Router {
 
     return sessionNodes.map((node) => {
       const isLeaf = node.childrenIds.length === 0;
-      const position: WorkflowPosition = criticalPathIds.has(node.id) ? "critical_path" : isLeaf ? "leaf" : "normal";
-      const recommendedModel = (position === "critical_path" ? lowestLatency ?? cheapest : cheapest ?? lowestLatency) as ModelOption;
+      const position: WorkflowPosition = criticalPathIds.has(node.id)
+        ? "critical_path"
+        : isLeaf
+          ? "leaf"
+          : "normal";
+      const recommendedModel = (
+        position === "critical_path" ? (lowestLatency ?? cheapest) : (cheapest ?? lowestLatency)
+      ) as ModelOption;
       const rationale =
         position === "critical_path"
           ? `On the critical path for this run; lowest-latency model to avoid compounding the end-to-end delay.`

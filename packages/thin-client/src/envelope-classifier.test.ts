@@ -6,7 +6,9 @@ const ctx = { toolName: "qc_profile", serverName: "qc" };
 describe("envelopeClassifier", () => {
   it("flips an in-band error status to a failure and keeps the error code", () => {
     const classify = envelopeClassifier();
-    expect(classify({ ok: true, output: { status: "error", error: "POLICY_DENIED" } }, ctx)).toEqual({
+    expect(
+      classify({ ok: true, output: { status: "error", error: "POLICY_DENIED" } }, ctx),
+    ).toEqual({
       ok: false,
       error: "POLICY_DENIED",
     });
@@ -15,7 +17,9 @@ describe("envelopeClassifier", () => {
   it("leaves already-failed and successful outcomes alone", () => {
     const classify = envelopeClassifier();
     expect(classify({ ok: false, error: "boom" }, ctx)).toBeUndefined();
-    expect(classify({ ok: true, output: { status: "ok", data: { rows: 1 } } }, ctx)).toBeUndefined();
+    expect(
+      classify({ ok: true, output: { status: "ok", data: { rows: 1 } } }, ctx),
+    ).toBeUndefined();
   });
 
   it("ignores non-object outputs", () => {

@@ -70,7 +70,9 @@ async function main(): Promise<void> {
     async () => ({ ok: true, output: big }),
     {},
     (ok, _err, output) => {
-      console.log(`  [record] ok=${ok} outputLen=${typeof output === "string" ? output.length : "?"}`);
+      console.log(
+        `  [record] ok=${ok} outputLen=${typeof output === "string" ? output.length : "?"}`,
+      );
     },
   );
   // The headroom middleware compressed the 200-char output in place.

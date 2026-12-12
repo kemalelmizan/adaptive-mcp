@@ -121,7 +121,9 @@ export class DecodingAnalyzer {
           invocations: group.invocations,
           failures: group.failures,
           failureRate: Number(failureRate.toFixed(4)),
-          avgDurationMs: group.durationCount ? Math.round(group.durationSum / group.durationCount) : 0,
+          avgDurationMs: group.durationCount
+            ? Math.round(group.durationSum / group.durationCount)
+            : 0,
           avgInputTokens: group.tokenCount ? Math.round(group.inputSum / group.tokenCount) : 0,
           avgOutputTokens: group.tokenCount ? Math.round(group.outputSum / group.tokenCount) : 0,
           suggestedProfile: failureRate >= this.highFailureRate ? "deterministic" : group.profile,
@@ -140,7 +142,9 @@ export class DecodingAnalyzer {
     const highFailureRate = options.highFailureRate ?? this.highFailureRate;
 
     return cells
-      .filter((cell) => cell.dimensions.decodingProfile !== undefined && cell.invocations >= minSamples)
+      .filter(
+        (cell) => cell.dimensions.decodingProfile !== undefined && cell.invocations >= minSamples,
+      )
       .map((cell) => {
         const profile = cell.dimensions.decodingProfile as DecodingProfileId;
         const failureRate = cell.invocations > 0 ? cell.failures / cell.invocations : 0;

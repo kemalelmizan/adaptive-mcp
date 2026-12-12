@@ -12,12 +12,7 @@
  * by `@adaptivemcp/mcp-binary` and then chained like any other middleware — this
  * package never shells out itself.
  */
-export type {
-  Middleware,
-  MiddlewareContext,
-  PlannedCall,
-  CallResult,
-} from "./middleware.js";
+export type { Middleware, MiddlewareContext, PlannedCall, CallResult } from "./middleware.js";
 export { MiddlewareChain } from "./chain.js";
 export type { MiddlewareChainOptions } from "./chain.js";
 export type {

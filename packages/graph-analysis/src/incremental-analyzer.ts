@@ -43,7 +43,9 @@ export class IncrementalGraphAnalyzer extends GraphAnalyzer {
   }
 
   protected override fetchWorkflowNodes(workflowId: string): ExecutionNode[] {
-    return this.readThrough(this.workflowCache, workflowId, () => super.fetchWorkflowNodes(workflowId));
+    return this.readThrough(this.workflowCache, workflowId, () =>
+      super.fetchWorkflowNodes(workflowId),
+    );
   }
 
   /** Drop the cached entry for `id`, forcing the next read to re-query the store. */
@@ -58,7 +60,11 @@ export class IncrementalGraphAnalyzer extends GraphAnalyzer {
     this.workflowCache.clear();
   }
 
-  private readThrough(cache: Map<string, CacheEntry>, id: string, fetch: () => ExecutionNode[]): ExecutionNode[] {
+  private readThrough(
+    cache: Map<string, CacheEntry>,
+    id: string,
+    fetch: () => ExecutionNode[],
+  ): ExecutionNode[] {
     const cached = cache.get(id);
     if (cached && Date.now() - cached.fetchedAt < this.maxCacheAgeMs) {
       return cached.nodes;

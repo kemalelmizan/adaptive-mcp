@@ -62,7 +62,11 @@ export class DecodingAdvisor {
    * tool. `intentProfile` is the caller-supplied baseline (falls back to
    * `defaultProfile` if omitted); telemetry may still override it.
    */
-  advise(toolName: string, serverName?: string, intentProfile?: DecodingProfileId): Recommendation | undefined {
+  advise(
+    toolName: string,
+    serverName?: string,
+    intentProfile?: DecodingProfileId,
+  ): Recommendation | undefined {
     const record = this.memory.getTool(toolName, serverName);
     if (!record) return undefined;
 

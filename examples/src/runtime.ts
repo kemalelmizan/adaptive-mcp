@@ -1,8 +1,5 @@
 import { MemoryStore } from "@adaptivemcp/memory";
-import {
-  TelemetryRecorder,
-  MemoryBackedTelemetryStore,
-} from "@adaptivemcp/telemetry";
+import { TelemetryRecorder, MemoryBackedTelemetryStore } from "@adaptivemcp/telemetry";
 import { Evaluator } from "@adaptivemcp/evaluation";
 import { ExtensionController } from "@adaptivemcp/extension";
 import { Router } from "@adaptivemcp/routing";
@@ -106,21 +103,32 @@ export class AdaptiveRuntime {
   }
 
   /** Start a child node in the workflow graph. */
-  startChild(ctx: { toolName: string; serverName?: string; model?: string }, parentId: string): { nodeId: string } {
-    const node = this.telemetry.startChild({
-      toolName: ctx.toolName,
-      serverName: ctx.serverName,
-      model: ctx.model,
-    }, parentId);
+  startChild(
+    ctx: { toolName: string; serverName?: string; model?: string },
+    parentId: string,
+  ): { nodeId: string } {
+    const node = this.telemetry.startChild(
+      {
+        toolName: ctx.toolName,
+        serverName: ctx.serverName,
+        model: ctx.model,
+      },
+      parentId,
+    );
     return { nodeId: node.id };
   }
 
   /** Complete a node in the workflow graph. */
-  completeNode(nodeId: string, result: { durationMs: number; output?: unknown; cost?: { amount: number; currency?: string } }): void {
+  completeNode(
+    nodeId: string,
+    result: { durationMs: number; output?: unknown; cost?: { amount: number; currency?: string } },
+  ): void {
     this.telemetry.completeNode(nodeId, {
       durationMs: result.durationMs,
       output: result.output,
-      cost: result.cost ? { amount: result.cost.amount, currency: result.cost.currency } : undefined,
+      cost: result.cost
+        ? { amount: result.cost.amount, currency: result.cost.currency }
+        : undefined,
     });
   }
 

@@ -36,9 +36,9 @@ router.routeAll(); // writes `model` + `routing` recommendations into the store
 
 ### Defaults
 
-| Option | Default |
-| --- | --- |
-| `minInvocations` | `10` |
+| Option           | Default |
+| ---------------- | ------- |
+| `minInvocations` | `10`    |
 
 ## License
 

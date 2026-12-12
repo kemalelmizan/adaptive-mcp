@@ -48,7 +48,10 @@ async function main(): Promise<void> {
       workflowId: "deploy_release",
       model: "gpt-5",
     });
-    const { nodeId: applyId } = runtime.startChild({ toolName: "kubernetes.apply", serverName: "kubernetes" }, rootId);
+    const { nodeId: applyId } = runtime.startChild(
+      { toolName: "kubernetes.apply", serverName: "kubernetes" },
+      rootId,
+    );
     runtime.completeNode(applyId, { durationMs: 4000 + i * 200, cost: { amount: 0.002 } });
     runtime.completeNode(rootId, { durationMs: 6000 + i * 300, cost: { amount: 0.004 } });
     console.log(`  Historical run ${i + 1}: deploy_release completed in ${6000 + i * 300}ms`);
@@ -71,11 +74,20 @@ async function main(): Promise<void> {
   });
   console.log(`Started workflow: deploy_release (session: ${sessionId}, root: ${rootId})`);
 
-  const { nodeId: applyId } = runtime.startChild({ toolName: "kubernetes.apply", serverName: "kubernetes" }, rootId);
+  const { nodeId: applyId } = runtime.startChild(
+    { toolName: "kubernetes.apply", serverName: "kubernetes" },
+    rootId,
+  );
   console.log(`  -> kubernetes.apply (${applyId})`);
-  const { nodeId: waitId } = runtime.startChild({ toolName: "kubernetes.wait", serverName: "kubernetes" }, applyId);
+  const { nodeId: waitId } = runtime.startChild(
+    { toolName: "kubernetes.wait", serverName: "kubernetes" },
+    applyId,
+  );
   console.log(`     -> kubernetes.wait (${waitId})`);
-  const { nodeId: rollbackId } = runtime.startChild({ toolName: "kubernetes.rollback", serverName: "kubernetes" }, waitId);
+  const { nodeId: rollbackId } = runtime.startChild(
+    { toolName: "kubernetes.rollback", serverName: "kubernetes" },
+    waitId,
+  );
   console.log(`        -> kubernetes.rollback (${rollbackId})`);
 
   // Reuses `sessionId` explicitly so this becomes a second, parentless root
@@ -90,14 +102,28 @@ async function main(): Promise<void> {
 
   section("Phase 3: Complete/fail nodes");
 
-  failWithDuration(runtime, applyId, 3000, { message: "Cluster unreachable: connection timeout", code: "CLUSTER_UNREACHABLE" });
+  failWithDuration(runtime, applyId, 3000, {
+    message: "Cluster unreachable: connection timeout",
+    code: "CLUSTER_UNREACHABLE",
+  });
   console.log(`  kubernetes.apply FAILED after 3000ms: Cluster unreachable`);
-  failWithDuration(runtime, waitId, 2000, { message: "Dependency failed", code: "DEPENDENCY_FAILED" });
+  failWithDuration(runtime, waitId, 2000, {
+    message: "Dependency failed",
+    code: "DEPENDENCY_FAILED",
+  });
   console.log(`  kubernetes.wait FAILED after 2000ms: Dependency failed`);
-  failWithDuration(runtime, rollbackId, 1500, { message: "Dependency failed", code: "DEPENDENCY_FAILED" });
+  failWithDuration(runtime, rollbackId, 1500, {
+    message: "Dependency failed",
+    code: "DEPENDENCY_FAILED",
+  });
   console.log(`  kubernetes.rollback FAILED after 1500ms: Dependency failed`);
-  failWithDuration(runtime, notifyId, 200, { message: "Slack API rate limited", code: "RATE_LIMITED" });
-  console.log(`  slack.notify FAILED after 200ms: Slack API rate limited (independent of the k8s chain)`);
+  failWithDuration(runtime, notifyId, 200, {
+    message: "Slack API rate limited",
+    code: "RATE_LIMITED",
+  });
+  console.log(
+    `  slack.notify FAILED after 200ms: Slack API rate limited (independent of the k8s chain)`,
+  );
   // `deploy_release` itself is deliberately left "started" rather than
   // failed: the causal-cascade algorithm treats a failed *root* (no parent)
   // as its own root cause, which would blur the "two independent root
@@ -125,7 +151,9 @@ async function main(): Promise<void> {
     console.log("  No anti-patterns detected.");
   }
   for (const pattern of antiPatterns) {
-    console.log(`  [${pattern.type}] severity=${pattern.severity.toFixed(2)}: ${pattern.nodes.map((n) => n.toolName).join(" -> ")}`);
+    console.log(
+      `  [${pattern.type}] severity=${pattern.severity.toFixed(2)}: ${pattern.nodes.map((n) => n.toolName).join(" -> ")}`,
+    );
   }
 
   section("Phase 6: Workflow Forecast — was this predictable given history?");

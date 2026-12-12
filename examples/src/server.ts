@@ -1,19 +1,23 @@
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { SubscribeRequestSchema, UnsubscribeRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import {
+  SubscribeRequestSchema,
+  UnsubscribeRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { AdaptiveRuntime } from "@adaptivemcp/runtime";
-import { TOOLS_METADATA_RESOURCE_URI, riskToToolAnnotations, type RiskLevel } from "@adaptivemcp/spec";
+import {
+  TOOLS_METADATA_RESOURCE_URI,
+  riskToToolAnnotations,
+  type RiskLevel,
+} from "@adaptivemcp/spec";
 
 /**
  * Merge an Adaptive MCP static `risk` level into a tool's core `annotations`
  * (Strategy 2 of the governance hybrid, doubts.md §11): the host's native,
  * already-parsed risk signal carries the risk instead of a parallel field.
  */
-function withRisk(
-  annotations: Record<string, unknown>,
-  risk?: RiskLevel,
-): Record<string, unknown> {
+function withRisk(annotations: Record<string, unknown>, risk?: RiskLevel): Record<string, unknown> {
   return { ...annotations, ...riskToToolAnnotations(risk) };
 }
 
@@ -121,7 +125,10 @@ export async function startServer(dbPath?: string, yamlPath?: string): Promise<M
 
       // Phase 11.2 demo: each call is its own execution-graph session/workflow
       // root, so a client subscribed to that session's resource gets notified.
-      const { nodeId, sessionId } = runtime.startWorkflow({ toolName: "deploy_service", workflowId: "deploy_service" });
+      const { nodeId, sessionId } = runtime.startWorkflow({
+        toolName: "deploy_service",
+        workflowId: "deploy_service",
+      });
       if (failed) {
         runtime.failNode(nodeId, { message: "rollout timed out" });
       } else {
@@ -132,7 +139,12 @@ export async function startServer(dbPath?: string, yamlPath?: string): Promise<M
       return {
         content: failed
           ? [{ type: "text", text: `deploy failed: rollout timed out (session: ${sessionId})` }]
-          : [{ type: "text", text: `deployed ${version} to ${environment} (session: ${sessionId})` }],
+          : [
+              {
+                type: "text",
+                text: `deployed ${version} to ${environment} (session: ${sessionId})`,
+              },
+            ],
         isError: failed,
       };
     },
@@ -176,7 +188,9 @@ export async function startServer(dbPath?: string, yamlPath?: string): Promise<M
       runtime.completeNode(nodeId, { durationMs, cost: { amount: 0.0003, currency: "USD" } });
       await notifyExecutionGraphUpdated(sessionId);
 
-      return { content: [{ type: "text", text: `customer ${customerId}: active (session: ${sessionId})` }] };
+      return {
+        content: [{ type: "text", text: `customer ${customerId}: active (session: ${sessionId})` }],
+      };
     },
   );
 
@@ -191,7 +205,9 @@ export async function startServer(dbPath?: string, yamlPath?: string): Promise<M
       mimeType: "application/yaml",
     },
     async (uri) => ({
-      contents: [{ uri: uri.href, mimeType: "application/yaml", text: runtime.extension.resourceText() }],
+      contents: [
+        { uri: uri.href, mimeType: "application/yaml", text: runtime.extension.resourceText() },
+      ],
     }),
   );
 
@@ -207,7 +223,8 @@ export async function startServer(dbPath?: string, yamlPath?: string): Promise<M
     new ResourceTemplate("dev.adaptivemcp://execution-graph/{sessionId}", { list: undefined }),
     {
       title: "Adaptive MCP Execution Graph",
-      description: "Per-session execution graph (nodes/edges), paginated over `nodes` via ?cursor=/?pageSize=.",
+      description:
+        "Per-session execution graph (nodes/edges), paginated over `nodes` via ?cursor=/?pageSize=.",
       mimeType: "application/json",
     },
     async (uri) => {
@@ -266,7 +283,9 @@ export async function startServer(dbPath?: string, yamlPath?: string): Promise<M
       });
       if (!result.accepted) {
         return {
-          content: [{ type: "text", text: `observation for ${tool} not persisted (${result.reason})` }],
+          content: [
+            { type: "text", text: `observation for ${tool} not persisted (${result.reason})` },
+          ],
         };
       }
       runtime.extension.sync();

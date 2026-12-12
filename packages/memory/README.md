@@ -6,7 +6,7 @@ Persistent operational knowledge for Adaptive MCP, backed by SQLite
 `memory` is the **store**. Every other package reads
 from or writes to it: telemetry folds execution events in, evaluation writes
 derived insights back, and the extension derives its YAML view from it. The
-YAML is a *projection*, never the source.
+YAML is a _projection_, never the source.
 
 ## Install
 
@@ -51,17 +51,17 @@ store.close();
 
 ## API
 
-| Method | Purpose |
-| --- | --- |
-| `ensureTool(toolName, serverName?)` | Create a tool record if absent. |
-| `getTool(toolName)` | Read a single `ToolRecord`. |
-| `allTools()` | Read every `ToolRecord`. |
-| `setAnnotation(toolName, annotation)` | Write a static `Annotation` (risk: low\|medium\|high). |
-| `addInsight(toolName, insight)` | Append a learned `Insight`. |
-| `addRecommendation(toolName, recommendation)` | Append an advised `Recommendation`. |
-| `clearRecommendations(toolName)` | Drop stale recommendations before re-planning. |
-| `recordExecution(toolName, partial)` | Fold a completed/failed execution into `ToolStats`. |
-| `close()` | Close the underlying SQLite database. |
+| Method                                        | Purpose                                                |
+| --------------------------------------------- | ------------------------------------------------------ |
+| `ensureTool(toolName, serverName?)`           | Create a tool record if absent.                        |
+| `getTool(toolName)`                           | Read a single `ToolRecord`.                            |
+| `allTools()`                                  | Read every `ToolRecord`.                               |
+| `setAnnotation(toolName, annotation)`         | Write a static `Annotation` (risk: low\|medium\|high). |
+| `addInsight(toolName, insight)`               | Append a learned `Insight`.                            |
+| `addRecommendation(toolName, recommendation)` | Append an advised `Recommendation`.                    |
+| `clearRecommendations(toolName)`              | Drop stale recommendations before re-planning.         |
+| `recordExecution(toolName, partial)`          | Fold a completed/failed execution into `ToolStats`.    |
+| `close()`                                     | Close the underlying SQLite database.                  |
 
 The store schema is a single `tools` table (`tool_name` PK) holding the
 annotation, insights, recommendations, and stats as JSON columns.

@@ -11,16 +11,16 @@ import { section } from "./shared.js";
  * - See workflow-level cost aggregation across multiple runs
  */
 async function main(): Promise<void> {
-  const runtime = new AdaptiveRuntime({ 
+  const runtime = new AdaptiveRuntime({
     yamlPath: "examples/yaml/cost-optimization.yaml",
-    enableGraph: true 
+    enableGraph: true,
   });
 
   section("Phase 1: Build a CI/CD workflow with varying costs");
-  
+
   // Simulate multiple workflow runs with different cost profiles
   const workflowId = "ci_cd_pipeline";
-  
+
   // Run 1: Normal run
   await runWorkflow(runtime, workflowId, "run-1", {
     github_checkout: { duration: 1500, cost: 0.0001 },
@@ -58,14 +58,14 @@ async function main(): Promise<void> {
   });
 
   section("Phase 2: Cost Breakdown Analysis");
-  
+
   // Get the latest session
   const sessions = runtime.memory.getNodesByWorkflow(workflowId);
-  const sessionIds = [...new Set(sessions.map(n => n.sessionId))];
+  const sessionIds = [...new Set(sessions.map((n) => n.sessionId))];
   const latestSession = sessionIds[sessionIds.length - 1] ?? "";
-  
+
   const analysis = runtime.analyzeGraph(latestSession);
-  
+
   console.log("\n--- Cost Breakdown (Latest Run) ---");
   console.log(`  Total: $${analysis.costBreakdown.totalCost.toFixed(4)}`);
   console.log(`  Critical Path: $${analysis.costBreakdown.criticalPathCost.toFixed(4)}`);
@@ -76,29 +76,33 @@ async function main(): Promise<void> {
 
   console.log("\n--- Bottlenecks (Cost-Aware) ---");
   for (const bottleneck of analysis.bottlenecks) {
-    console.log(`  ${bottleneck.node.toolName}: impact=${bottleneck.impactScore.toFixed(1)} (${bottleneck.reason})`);
+    console.log(
+      `  ${bottleneck.node.toolName}: impact=${bottleneck.impactScore.toFixed(1)} (${bottleneck.reason})`,
+    );
   }
 
   section("Phase 3: Workflow-Level Cost Statistics");
-  
+
   const workflowStats = runtime.getWorkflowStats(workflowId);
   console.log(`  Total Executions: ${workflowStats.totalExecutions}`);
   console.log(`  Success Rate: ${(workflowStats.successRate * 100).toFixed(1)}%`);
   console.log(`  Avg Duration: ${workflowStats.avgDurationMs.toFixed(0)}ms`);
   console.log(`  Avg Cost: $${workflowStats.avgCost.toFixed(4)}`);
-  console.log(`  Cost Range: $${workflowStats.commonPatterns.map(p => p.avgDurationMs?.toFixed(4) ?? 'N/A').join(' - ')}`);
+  console.log(
+    `  Cost Range: $${workflowStats.commonPatterns.map((p) => p.avgDurationMs?.toFixed(4) ?? "N/A").join(" - ")}`,
+  );
 
   section("Phase 4: Routing Recommendations (Cost-Based)");
-  
+
   // Trigger routing analysis
   runtime.router.routeAll();
-  
+
   const tools = ["npm_test", "docker_build", "integration_test", "deploy_prod"];
   for (const toolName of tools) {
     const tool = runtime.memory.getTool(toolName);
     if (tool) {
-      const modelRecs = tool.recommendations.filter(r => r.type === "model");
-      const routingRecs = tool.recommendations.filter(r => r.type === "routing");
+      const modelRecs = tool.recommendations.filter((r) => r.type === "model");
+      const routingRecs = tool.recommendations.filter((r) => r.type === "routing");
       if (modelRecs.length > 0 || routingRecs.length > 0) {
         console.log(`\n${toolName}:`);
         for (const rec of [...modelRecs, ...routingRecs]) {
@@ -109,7 +113,7 @@ async function main(): Promise<void> {
   }
 
   section("Phase 5: Anomaly Detection");
-  
+
   for (const sessionId of sessionIds) {
     const anomalies = runtime.graphAnalyzer.detectAnomalies(sessionId);
     if (anomalies.length > 0) {
@@ -130,11 +134,11 @@ async function runWorkflow(
   runtime: AdaptiveRuntime,
   workflowId: string,
   sessionSuffix: string,
-  steps: Record<string, { duration: number; cost: number }>
+  steps: Record<string, { duration: number; cost: number }>,
 ): Promise<void> {
   const sessionId = `${workflowId}-${sessionSuffix}`;
   let parentId: string | undefined;
-  
+
   // Start workflow root
   const { nodeId: rootId } = runtime.startWorkflow({
     toolName: workflowId,
@@ -147,26 +151,29 @@ async function runWorkflow(
 
   // Sequential pipeline steps
   for (const [toolName, { duration, cost }] of Object.entries(steps)) {
-    const { nodeId } = runtime.startChild({
-      toolName,
-      serverName: "ci-cd",
-      model: "gpt-5-mini",
-    }, parentId);
-    
-    runtime.completeNode(nodeId, { 
-      durationMs: duration, 
-      cost: { amount: cost, currency: "USD" } 
+    const { nodeId } = runtime.startChild(
+      {
+        toolName,
+        serverName: "ci-cd",
+        model: "gpt-5-mini",
+      },
+      parentId,
+    );
+
+    runtime.completeNode(nodeId, {
+      durationMs: duration,
+      cost: { amount: cost, currency: "USD" },
     });
-    
+
     parentId = nodeId;
   }
 
   // Complete root
-  runtime.completeNode(rootId, { 
+  runtime.completeNode(rootId, {
     durationMs: Object.values(steps).reduce((sum, s) => sum + s.duration, 0),
-    cost: { amount: Object.values(steps).reduce((sum, s) => sum + s.cost, 0) }
+    cost: { amount: Object.values(steps).reduce((sum, s) => sum + s.cost, 0) },
   });
-  
+
   // Evaluate after each run
   runtime.evaluator.evaluateAll();
   runtime.router.routeAll();

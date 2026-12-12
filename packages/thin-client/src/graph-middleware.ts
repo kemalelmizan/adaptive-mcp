@@ -157,7 +157,9 @@ export class GraphTrackingMiddleware implements Middleware {
   getTraceParent(): string | undefined {
     const rootNodeId = this.getRootNodeId();
     const currentNodeId = this.getParentId();
-    return rootNodeId && currentNodeId ? formatTraceParent(hex32(rootNodeId), hex16(currentNodeId)) : undefined;
+    return rootNodeId && currentNodeId
+      ? formatTraceParent(hex32(rootNodeId), hex16(currentNodeId))
+      : undefined;
   }
 
   /** Start a new workflow root node. */
@@ -216,7 +218,9 @@ export class GraphTrackingMiddleware implements Middleware {
       await this.completeNode(node.id, { durationMs: Date.now() - startedAt });
       return result;
     } catch (error) {
-      await this.failNode(node.id, { message: error instanceof Error ? error.message : String(error) });
+      await this.failNode(node.id, {
+        message: error instanceof Error ? error.message : String(error),
+      });
       throw error;
     }
   }
@@ -225,7 +229,9 @@ export class GraphTrackingMiddleware implements Middleware {
   async startChild(toolName: string, serverName?: string, model?: string): Promise<string> {
     const parentId = this.getParentId();
     if (!parentId) {
-      throw new Error("No parent node - call startWorkflow first or ensure middleware is in the chain");
+      throw new Error(
+        "No parent node - call startWorkflow first or ensure middleware is in the chain",
+      );
     }
     const rootNodeId = this.getRootNodeId() ?? parentId;
     const id = crypto.randomUUID();
@@ -265,7 +271,10 @@ export class GraphTrackingMiddleware implements Middleware {
   }
 
   /** Complete the current node. */
-  async completeNode(nodeId: string, result: { durationMs: number; output?: unknown; cost?: { amount: number; currency?: string } }): Promise<void> {
+  async completeNode(
+    nodeId: string,
+    result: { durationMs: number; output?: unknown; cost?: { amount: number; currency?: string } },
+  ): Promise<void> {
     const node = this.store.getExecutionNode(nodeId);
     if (!node) return;
 
@@ -273,10 +282,12 @@ export class GraphTrackingMiddleware implements Middleware {
       ...node,
       durationMs: result.durationMs,
       output: result.output,
-      cost: result.cost ? { amount: result.cost.amount, currency: result.cost.currency } : undefined,
+      cost: result.cost
+        ? { amount: result.cost.amount, currency: result.cost.currency }
+        : undefined,
       status: "completed",
     };
-    
+
     this.store.recordExecutionNode(updated);
     this.popFromStack(nodeId);
   }
@@ -291,7 +302,7 @@ export class GraphTrackingMiddleware implements Middleware {
       error: { message: error.message, code: error.code },
       status: "failed",
     };
-    
+
     this.store.recordExecutionNode(updated);
     this.popFromStack(nodeId);
   }
@@ -358,7 +369,7 @@ export class GraphTrackingMiddleware implements Middleware {
  */
 export function createGraphTrackingMiddleware(
   store: Store,
-  options: { sessionId?: string; workflowId?: string } = {}
+  options: { sessionId?: string; workflowId?: string } = {},
 ): GraphTrackingMiddleware {
   return new GraphTrackingMiddleware(store, options);
 }

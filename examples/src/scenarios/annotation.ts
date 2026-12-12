@@ -49,7 +49,9 @@ function main(): void {
   console.log("\nObservation:");
   console.log("  - `annotation.risk` is still 'high' — the human's view did not change.");
   console.log("  - `insights.observed_failure_rate` now reflects the regression automatically.");
-  console.log("  - This is the separation Adaptive MCP enforces: human intent vs. observed reality.");
+  console.log(
+    "  - This is the separation Adaptive MCP enforces: human intent vs. observed reality.",
+  );
 
   runtime.close();
 }

@@ -58,9 +58,7 @@ function asRecord(output: unknown, parseJsonString: boolean): Record<string, unk
  *
  * Only object outputs are inspected; strings, arrays, and `null` pass through.
  */
-export function envelopeClassifier(
-  options: EnvelopeClassifierOptions = {},
-): ToolResultClassifier {
+export function envelopeClassifier(options: EnvelopeClassifierOptions = {}): ToolResultClassifier {
   const statusField = options.statusField ?? "status";
   const errorField = options.errorField ?? "error";
   const failureValues = new Set(

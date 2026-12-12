@@ -65,9 +65,13 @@ describe("forwardChat", () => {
       return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
     }) as unknown as typeof fetch;
 
-    const result = await forwardChat(backend, { model: "adaptive/fast", stream: false }, {
-      fetch: fakeFetch,
-    });
+    const result = await forwardChat(
+      backend,
+      { model: "adaptive/fast", stream: false },
+      {
+        fetch: fakeFetch,
+      },
+    );
 
     expect(seen[0]?.url).toBe("http://127.0.0.1:8082/v1/chat/completions");
     expect(JSON.parse(String(seen[0]?.init.body))).toMatchObject({ model: "qwen3-8b" });
@@ -76,7 +80,8 @@ describe("forwardChat", () => {
   });
 
   it("hands back a failing status rather than throwing, so the caller can fall back", async () => {
-    const fakeFetch = (async () => new Response("boom", { status: 503 })) as unknown as typeof fetch;
+    const fakeFetch = (async () =>
+      new Response("boom", { status: 503 })) as unknown as typeof fetch;
 
     const result = await forwardChat(backend, { model: "x" }, { fetch: fakeFetch });
 

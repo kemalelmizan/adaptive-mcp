@@ -1,4 +1,9 @@
-import type { Store, ToolRecord, Recommendation, SamplingRecommendationPayload } from "@adaptivemcp/spec";
+import type {
+  Store,
+  ToolRecord,
+  Recommendation,
+  SamplingRecommendationPayload,
+} from "@adaptivemcp/spec";
 
 export interface SamplingThresholds {
   /** failureRate at/above which temperature/top_p are cut hard. Default 0.2. */
@@ -77,7 +82,9 @@ export class SamplingAdvisor {
     } else if (failureRate >= this.moderateFailureRate) {
       payload.temperature = 0.4;
       payload.topP = 0.7;
-      reasons.push(`moderate observed failure rate (${failureRate.toFixed(2)}) — moderately lower temperature/top_p`);
+      reasons.push(
+        `moderate observed failure rate (${failureRate.toFixed(2)}) — moderately lower temperature/top_p`,
+      );
     }
 
     if (Object.keys(payload).length === 0) return undefined;

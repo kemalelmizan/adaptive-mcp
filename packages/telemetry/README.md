@@ -36,13 +36,13 @@ recorder.complete(ctx, { durationMs: 1200, output: { ok: true }, cost: { amount:
 
 ## API
 
-| Export | Purpose |
-| --- | --- |
-| `TelemetryRecorder` | Ergonomic surface for emitting observations. `record(event)`, `start(ctx, extra?)`, `complete(ctx, {durationMs?, output?, cost?}, extra?)`, `fail(ctx, {message, code?}, extra?)`. |
-| `TelemetryStore` | Store interface for events. |
-| `InMemoryTelemetryStore` | Default volatile store. |
-| `MemoryBackedTelemetryStore` | Folds events directly into a `MemoryStore` (the store) via `recordExecution`. |
-| `queries` | Read-side helpers over stored events. |
+| Export                       | Purpose                                                                                                                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TelemetryRecorder`          | Ergonomic surface for emitting observations. `record(event)`, `start(ctx, extra?)`, `complete(ctx, {durationMs?, output?, cost?}, extra?)`, `fail(ctx, {message, code?}, extra?)`. |
+| `TelemetryStore`             | Store interface for events.                                                                                                                                                        |
+| `InMemoryTelemetryStore`     | Default volatile store.                                                                                                                                                            |
+| `MemoryBackedTelemetryStore` | Folds events directly into a `MemoryStore` (the store) via `recordExecution`.                                                                                                      |
+| `queries`                    | Read-side helpers over stored events.                                                                                                                                              |
 
 ## License
 

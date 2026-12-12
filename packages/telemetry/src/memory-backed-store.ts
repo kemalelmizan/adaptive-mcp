@@ -34,9 +34,7 @@ export class MemoryBackedTelemetryStore implements TelemetryStore {
   }
 
   all(): ToolExecutionEvent[] {
-    return [...this.events.values()].sort((a, b) =>
-      a.timestamp.localeCompare(b.timestamp),
-    );
+    return [...this.events.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   }
 
   clear(): void {

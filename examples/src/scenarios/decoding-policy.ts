@@ -49,8 +49,12 @@ async function main(): Promise<void> {
   // Both tools are asked for "creative" (e.g. a brainstorming task); only the
   // flaky one gets overridden toward something more deterministic.
   advisor.adviseAll("creative");
-  const searchRec = runtime.memory.getTool("search_customer")?.recommendations.find((r) => r.type === "decoding");
-  const deployRec = runtime.memory.getTool("deploy_service")?.recommendations.find((r) => r.type === "decoding");
+  const searchRec = runtime.memory
+    .getTool("search_customer")
+    ?.recommendations.find((r) => r.type === "decoding");
+  const deployRec = runtime.memory
+    .getTool("deploy_service")
+    ?.recommendations.find((r) => r.type === "decoding");
   console.log("search_customer profile:", searchRec?.payload, `(${searchRec?.rationale})`);
   console.log("deploy_service profile:", deployRec?.payload, `(${deployRec?.rationale})`);
 
@@ -78,7 +82,10 @@ async function main(): Promise<void> {
   runtime.close();
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || import.meta.url.endsWith(process.argv[1]?.replace(/\\/g, '/') ?? '')) {
+if (
+  import.meta.url === `file://${process.argv[1]}` ||
+  import.meta.url.endsWith(process.argv[1]?.replace(/\\/g, "/") ?? "")
+) {
   main().catch((err: unknown) => {
     console.error(err);
     process.exit(1);

@@ -43,7 +43,8 @@ describe("@adaptivemcp/routing DecodingResolver", () => {
       serverName: "srv",
       type: "decoding",
       payload: { id: "deterministic" } satisfies DecodingProfile,
-      rationale: "intent baseline: balanced; high observed failure rate (0.25) overrides the baseline toward deterministic",
+      rationale:
+        "intent baseline: balanced; high observed failure rate (0.25) overrides the baseline toward deterministic",
       confidence: 0.7,
       generatedAt: new Date().toISOString(),
     };
@@ -51,7 +52,12 @@ describe("@adaptivemcp/routing DecodingResolver", () => {
     const decodingRec = toDecodingRecommendation(rec, resolver, LLAMA_CPP_CAPABILITIES);
 
     expect(decodingRec.profile).toEqual({ id: "deterministic" });
-    expect(decodingRec.resolved).toEqual({ temperature: 0.2, topK: 20, minP: 0.1, repetitionPenalty: 1.1 });
+    expect(decodingRec.resolved).toEqual({
+      temperature: 0.2,
+      topK: 20,
+      minP: 0.1,
+      repetitionPenalty: 1.1,
+    });
     expect(decodingRec.resolverVersion).toBe(DECODING_RESOLVER_VERSION);
     expect(decodingRec.confidence).toBe(0.7);
     expect(decodingRec.reasons).toEqual([

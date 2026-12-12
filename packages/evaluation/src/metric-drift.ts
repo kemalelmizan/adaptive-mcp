@@ -66,8 +66,7 @@ export function computeMetricDrift(
     const failureRateDelta = failureRate(recent) - failureRate(baseline);
     const recentAvg = avgDurationMs(recent);
     const baselineAvg = avgDurationMs(baseline);
-    const latencyDeltaMs =
-      recentAvg !== null && baselineAvg !== null ? recentAvg - baselineAvg : 0;
+    const latencyDeltaMs = recentAvg !== null && baselineAvg !== null ? recentAvg - baselineAvg : 0;
 
     const direction: MetricDrift["direction"] =
       failureRateDelta >= failureThreshold || latencyDeltaMs >= latencyThreshold

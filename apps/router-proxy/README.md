@@ -13,10 +13,10 @@ transparent to the host and therefore needs no host support.
 
 ## What it does
 
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /health` | liveness |
-| `GET /v1/models` | the configured virtual models |
+| Endpoint                    | Purpose                                                |
+| --------------------------- | ------------------------------------------------------ |
+| `GET /health`               | liveness                                               |
+| `GET /v1/models`            | the configured virtual models                          |
 | `POST /v1/chat/completions` | route, forward, and stream the response back unchanged |
 
 - **Faithful passthrough.** The request body is forwarded with `model` rewritten and
@@ -97,7 +97,7 @@ Three rules govern it:
 2. **One start at a time.** Concurrent requests share a single start, so a burst
    cannot spawn three servers on one port.
 3. **Never leave a child behind.** The server is spawned in its own process group and
-   killed by group, so the workers it forked go with it — on idle *and* on shutdown.
+   killed by group, so the workers it forked go with it — on idle _and_ on shutdown.
 
 Readiness is probed at the **origin** (`runtime.baseURL`, defaulting to the origin of
 `baseURL`) because `/health` is a property of the server, not of the `/v1` prefix.
@@ -106,8 +106,15 @@ Any status below 500 counts as listening, since llama.cpp answers `503` while it
 `GET /v1/backends` shows the state:
 
 ```json
-{ "name": "fast", "state": "running", "owned": true, "pid": 12345,
-  "lastUsedAt": "…", "model": "qwen3-8b", "managed": true }
+{
+  "name": "fast",
+  "state": "running",
+  "owned": true,
+  "pid": 12345,
+  "lastUsedAt": "…",
+  "model": "qwen3-8b",
+  "managed": true
+}
 ```
 
 Cold boot means the first request pays for the load — tens of seconds for a large
@@ -117,7 +124,7 @@ model, and the host is waiting. Set `startTimeoutMs` generously, and prefer a lo
 ## What is not here yet
 
 `auto` currently resolves to `defaultBackend` and says so
-(`auto: no learned recommendation yet`). Making it *adaptive* needs two things that
+(`auto: no learned recommendation yet`). Making it _adaptive_ needs two things that
 do not exist yet:
 
 1. the host must record **which model** made each tool call (the OpenCode plugin

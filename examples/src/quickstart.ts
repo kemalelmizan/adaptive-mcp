@@ -16,10 +16,7 @@
  */
 
 import { MemoryStore } from "@adaptivemcp/memory";
-import {
-  TelemetryRecorder,
-  MemoryBackedTelemetryStore,
-} from "@adaptivemcp/telemetry";
+import { TelemetryRecorder, MemoryBackedTelemetryStore } from "@adaptivemcp/telemetry";
 import { Evaluator } from "@adaptivemcp/evaluation";
 import { ExtensionController } from "@adaptivemcp/extension";
 

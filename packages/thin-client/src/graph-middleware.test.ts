@@ -87,7 +87,10 @@ describe("@adaptivemcp/thin-client GraphTrackingMiddleware", () => {
       });
     }
 
-    const [idA, idB] = await Promise.all([runAndCapture("slow_tool", 30), runAndCapture("fast_tool", 2)]);
+    const [idA, idB] = await Promise.all([
+      runAndCapture("slow_tool", 30),
+      runAndCapture("fast_tool", 2),
+    ]);
 
     expect(idA).toBeDefined();
     expect(idB).toBeDefined();
@@ -134,7 +137,10 @@ describe("@adaptivemcp/thin-client GraphTrackingMiddleware", () => {
      * Mirrors `ThinClient.run`, which awaits middleware before `beforeCall`; the
      * yield ensures the graph context is established before nodes start.
      */
-    async function runTurnCall(middleware: GraphTrackingMiddleware, toolName: string): Promise<void> {
+    async function runTurnCall(
+      middleware: GraphTrackingMiddleware,
+      toolName: string,
+    ): Promise<void> {
       await middleware.runInContext(async () => {
         await Promise.resolve();
         await middleware.beforeCall({ toolName, input: {} });

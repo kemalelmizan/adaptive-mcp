@@ -9,10 +9,7 @@
  * abstraction, never on a binary.
  */
 export interface Compressor {
-  compress(
-    content: string,
-    opts?: CompressOptions,
-  ): Promise<CompressResult>;
+  compress(content: string, opts?: CompressOptions): Promise<CompressResult>;
 }
 
 export interface CompressOptions {

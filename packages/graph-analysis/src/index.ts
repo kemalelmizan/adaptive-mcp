@@ -7,4 +7,4 @@
 export { GraphAnalyzer } from "./analyzer.js";
 export { IncrementalGraphAnalyzer } from "./incremental-analyzer.js";
 export type { IncrementalGraphAnalyzerOptions } from "./incremental-analyzer.js";
-export type { } from "@adaptivemcp/spec";
+export type {} from "@adaptivemcp/spec";

@@ -1,0 +1,7 @@
+# Generated or package-manager-owned files: prettier would rewrite them and the owner would
+# rewrite them again, so the churn is noise. Source, docs and configs are the formatter's.
+pnpm-lock.yaml
+pnpm-workspace.yaml
+node_modules/
+dist/
+coverage/

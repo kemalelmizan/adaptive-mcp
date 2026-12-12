@@ -41,7 +41,14 @@ describe("per-model stats", () => {
   describe("modelStatsFromCells", () => {
     it("reads the { model } lifetime cell and computes rates", () => {
       const stats = modelStatsFromCells([
-        cell({ dimensions: { model: "local/qwen3-8b" }, invocations: 10, failures: 2, durationSum: 500, durationCount: 10, costSum: 0.5 }),
+        cell({
+          dimensions: { model: "local/qwen3-8b" },
+          invocations: 10,
+          failures: 2,
+          durationSum: 500,
+          durationCount: 10,
+          costSum: 0.5,
+        }),
       ]);
 
       expect(stats).toEqual([

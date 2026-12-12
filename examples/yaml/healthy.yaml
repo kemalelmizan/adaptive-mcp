@@ -5,7 +5,7 @@
 #
 # Scenario it corresponds to: a reliable tool with a human annotation.
 version: 0.1.0
-generated_at: '2026-07-18T12:00:00.000Z'
+generated_at: "2026-07-18T12:00:00.000Z"
 tools:
   - name: deploy_service
     server: demo-server
@@ -28,8 +28,8 @@ tools:
       failure_rate: 0.02
       avg_duration_ms: 980.4
       total_cost: 0.105
-      last_observed_at: '2026-07-18T12:00:00.000Z'
-    updated_at: '2026-07-18T12:00:00.000Z'
+      last_observed_at: "2026-07-18T12:00:00.000Z"
+    updated_at: "2026-07-18T12:00:00.000Z"
   - name: search_customer
     server: demo-server
     annotation: {}
@@ -45,5 +45,5 @@ tools:
       failure_rate: 0
       avg_duration_ms: 45.2
       total_cost: 0.009
-      last_observed_at: '2026-07-18T12:00:00.000Z'
-    updated_at: '2026-07-18T12:00:00.000Z'
+      last_observed_at: "2026-07-18T12:00:00.000Z"
+    updated_at: "2026-07-18T12:00:00.000Z"

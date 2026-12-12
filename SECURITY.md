@@ -20,7 +20,7 @@ input**:
   its published view and must validate them first.
 - **Model output** is untrusted and is never treated as configuration.
 - **Derived data** (the `tools-metadata` view, metric cells) is a projection of
-  the client's own store — see *Data handling*.
+  the client's own store — see _Data handling_.
 
 ## Threats and mitigations
 
@@ -40,12 +40,12 @@ host consent UI  >  Adaptive MCP / server suggestion  >  learned  >  nothing
 - A server's `require_approval: false` or `budget` NEVER lowers a gate the host
   already applies.
 - Static `risk` is projected onto the protocol's native `ToolAnnotations`
-  (`riskToToolAnnotations`) — an explicitly *untrusted* hint, not an authority.
+  (`riskToToolAnnotations`) — an explicitly _untrusted_ hint, not an authority.
   The resource's `annotation.risk` field is reserved for learned/observed risk.
 - The host MAY always prompt regardless of any suggestion.
 
 Because the library never enforces, a forged document can at worst produce a
-*recommendation* the host is free to ignore.
+_recommendation_ the host is free to ignore.
 
 ### 2. Prompt injection through data (the core stance)
 

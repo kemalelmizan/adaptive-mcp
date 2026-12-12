@@ -30,7 +30,7 @@ tools:
       - type: decoding
         payload:
           id: deterministic
-        rationale: 'intent baseline: creative; high observed failure rate (0.23) overrides the baseline toward deterministic'
+        rationale: "intent baseline: creative; high observed failure rate (0.23) overrides the baseline toward deterministic"
     stats:
       invocations: 40
       failures: 9
@@ -63,7 +63,7 @@ tools:
       - type: decoding
         payload:
           id: creative
-        rationale: 'intent baseline: creative'
+        rationale: "intent baseline: creative"
     stats:
       invocations: 40
       failures: 0

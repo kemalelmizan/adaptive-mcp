@@ -1,4 +1,10 @@
-import type { DecodingProfile, ModelCapabilities, ResolvedDecodingSettings, Recommendation, DecodingRecommendation } from "@adaptivemcp/spec";
+import type {
+  DecodingProfile,
+  ModelCapabilities,
+  ResolvedDecodingSettings,
+  Recommendation,
+  DecodingRecommendation,
+} from "@adaptivemcp/spec";
 
 /**
  * Bumped by hand whenever `PROFILE_TARGETS` below changes, so a
@@ -33,13 +39,17 @@ export class DecodingResolver {
     const { supports } = capabilities;
     const resolved: ResolvedDecodingSettings = {};
 
-    if (supports.temperature && target.temperature !== undefined) resolved.temperature = target.temperature;
+    if (supports.temperature && target.temperature !== undefined)
+      resolved.temperature = target.temperature;
     if (supports.topP && target.topP !== undefined) resolved.topP = target.topP;
     if (supports.topK && target.topK !== undefined) resolved.topK = target.topK;
     if (supports.minP && target.minP !== undefined) resolved.minP = target.minP;
-    if (supports.presencePenalty && target.presencePenalty !== undefined) resolved.presencePenalty = target.presencePenalty;
-    if (supports.repetitionPenalty && target.repetitionPenalty !== undefined) resolved.repetitionPenalty = target.repetitionPenalty;
-    if (supports.frequencyPenalty && target.frequencyPenalty !== undefined) resolved.frequencyPenalty = target.frequencyPenalty;
+    if (supports.presencePenalty && target.presencePenalty !== undefined)
+      resolved.presencePenalty = target.presencePenalty;
+    if (supports.repetitionPenalty && target.repetitionPenalty !== undefined)
+      resolved.repetitionPenalty = target.repetitionPenalty;
+    if (supports.frequencyPenalty && target.frequencyPenalty !== undefined)
+      resolved.frequencyPenalty = target.frequencyPenalty;
 
     return resolved;
   }
