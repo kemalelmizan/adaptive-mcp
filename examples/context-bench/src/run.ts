@@ -17,6 +17,7 @@ import { adaptive, learnFromTask, seedEdges } from "./adaptive.js";
 import { representationRatio } from "./representation.js";
 import { budgetFromEnv, corpusTokens, policyFor, profileFromEnv, routed } from "./routing.js";
 import { allUpfront, compiled, idIndex, lexical, progressive } from "./strategies.js";
+import { parseStrategyFlag, pickStrategies } from "./select.js";
 import { TASKS } from "./tasks.js";
 import { MemoryStore } from "@adaptivemcp/memory";
 
@@ -86,23 +87,34 @@ if (model) {
   }
   // The routed arm: the policy the declared capability selects, so the table shows what
   // a host that knows its model would actually do.
-  const liveStrategies = [
-    allUpfront,
-    lexical(),
-    progressive(),
-    compiled(),
-    idIndex(),
-    adaptive(liveStore, { name: "adaptive-warm" }),
-    routed(
-      profile,
+  // Named so `--strategy` can select one shape: the live half asks the model every task, and a
+  // host deciding one variant should not pay for six it is not considering.
+  const liveStrategies = pickStrategies(
+    [
+      { name: "all-upfront", strategy: allUpfront },
+      { name: "lexical(top3)", strategy: lexical() },
+      { name: "progressive", strategy: progressive() },
+      { name: "compiled", strategy: compiled() },
+      { name: "index-ids", strategy: idIndex() },
       {
-        retain: adaptive(liveStore, { name: "routed", session: true }),
-        fresh: progressive(),
-        everything: allUpfront,
+        name: "adaptive-warm",
+        strategy: adaptive(liveStore, { name: "adaptive-warm" }),
       },
-      { budget },
-    ),
-  ];
+      {
+        name: "routed",
+        strategy: routed(
+          profile,
+          {
+            retain: adaptive(liveStore, { name: "routed", session: true }),
+            fresh: progressive(),
+            everything: allUpfront,
+          },
+          { budget },
+        ),
+      },
+    ],
+    parseStrategyFlag(argv),
+  ).map((entry) => entry.strategy);
   for (const strategy of liveStrategies) {
     for (const task of TASKS) {
       const result = strategy(task, CORPUS);

@@ -361,6 +361,10 @@ What the tables do support is narrower and worth using:
 | Should answers be constrained?    | No. `--strict` costs the capable model tasks; the explanation is the reasoning.                                                                                                                                                                                                                                                                                                                                                           |
 | Which retention policy?           | Neither, universally. Route on the declared model profile: retention helps the small model, freshness helps the capable one, and "load everything" wins the small model when the corpus fits the declared window.                                                                                                                                                                                                                         |
 
+To measure one shape instead of all seven, name it: `--strategy index-ids` (or
+`--strategy progressive,index-ids` to compare two) on a live run. A name that matches nothing is
+an error rather than an empty table, and the names are the ones in the tables above.
+
 A strategy change here is a measurement, not a recommendation to ship: the tables describe
 what each shape costs and buys on _this_ pack. Re-open the question only with a corpus that
 breaks the lexical ranking (several plausible matches per question, top-k over budget, or a
