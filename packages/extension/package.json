@@ -22,6 +22,7 @@
     "test": "vitest run --config ../../vitest.config.ts"
   },
   "dependencies": {
+    "@adaptivemcp/graph-analysis": "workspace:^",
     "@adaptivemcp/spec": "workspace:^",
     "js-yaml": "^4.3.2"
   },

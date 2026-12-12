@@ -514,6 +514,60 @@ describe("@adaptivemcp/extension", () => {
       expect(doc.total_executions).toBe(4);
       expect(doc.success_rate).toBeCloseTo(0.25);
     });
+
+    it("reports the patterns and the critical-path tools, not two empty lists", () => {
+      // Both fields are part of the document and were hard-coded `[]`, so a workflow graph never
+      // carried what the analyzer already derives from the same nodes.
+      for (const run of ["run-a", "run-b"]) {
+        store.recordExecutionNode(
+          node({
+            id: `${run}-root`,
+            sessionId: run,
+            workflowId: "wf2",
+            toolName: "plan",
+            durationMs: 5,
+            childrenIds: [`${run}-child`],
+          }),
+        );
+        store.recordExecutionNode(
+          node({
+            id: `${run}-child`,
+            sessionId: run,
+            workflowId: "wf2",
+            parentId: `${run}-root`,
+            toolName: "work",
+            durationMs: 1000,
+          }),
+        );
+      }
+      const controller = new ExtensionController({ memory: store });
+
+      const doc = JSON.parse(
+        controller.workflowGraphResourceText("wf2", "application/json") as string,
+      ) as {
+        common_patterns: Array<{
+          pattern: string;
+          frequency: number;
+          avg_duration_ms: number;
+          success_rate: number;
+        }>;
+        critical_path: Array<{ tool: string; avg_duration_ms: number; frequency: number }>;
+      };
+
+      expect(doc.common_patterns).toEqual([
+        {
+          pattern: "plan -> work",
+          frequency: 1,
+          avg_duration_ms: 1005,
+          success_rate: 1,
+        },
+      ]);
+      // Every run's critical path is plan -> work; the slower tool sorts first.
+      expect(doc.critical_path).toEqual([
+        { tool: "work", avg_duration_ms: 1000, frequency: 1 },
+        { tool: "plan", avg_duration_ms: 5, frequency: 1 },
+      ]);
+    });
   });
 
   describe("execution graph pagination (Phase 11.1)", () => {

@@ -186,6 +186,9 @@ importers:
 
   packages/extension:
     dependencies:
+      '@adaptivemcp/graph-analysis':
+        specifier: workspace:^
+        version: link:../graph-analysis
       '@adaptivemcp/spec':
         specifier: workspace:^
         version: link:../spec

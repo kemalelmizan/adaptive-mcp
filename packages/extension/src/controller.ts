@@ -1,6 +1,8 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { GraphAnalyzer } from "@adaptivemcp/graph-analysis";
 import { SPEC_VERSION, TOOLS_METADATA_RESOURCE_URI, buildExecutionGraph } from "@adaptivemcp/spec";
+import type { MemoryStore } from "@adaptivemcp/memory";
 import type { Annotation, Store, ExecutionNode, ToolRecord } from "@adaptivemcp/spec";
 import {
   renderToolsMetadata,
@@ -397,8 +399,44 @@ export class ExtensionController {
     const success_rate = sessionCount > 0 ? successCount / sessionCount : 0;
     const avg_duration_ms = sessionCount > 0 ? Math.round(totalDuration / sessionCount) : 0;
     const avg_cost = sessionCount > 0 ? totalCost / sessionCount : 0;
-    const common_patterns: WorkflowGraphDocument["common_patterns"] = [];
-    const critical_path: WorkflowGraphDocument["critical_path"] = [];
+    // The document promises both fields; they were hard-coded empty, so a client reading the
+    // workflow graph never saw the patterns the analyzer already derives from the same nodes.
+    const analyzer = new GraphAnalyzer(this.memory as MemoryStore);
+    // `minOccurrences: 1` here: a workflow-level document lists what was observed, not only the
+    // patterns frequent enough to act on, and `frequency` already carries the ratio.
+    // A store without the read gets the document it got before (empty lists) rather than a
+    // TypeError from the analyzer's own lookup.
+    const common_patterns: WorkflowGraphDocument["common_patterns"] = graphStore.getNodesByWorkflow
+      ? analyzer.detectCommonPatterns(workflowId, 1).map((pattern) => ({
+          pattern: pattern.pattern,
+          frequency: pattern.frequency,
+          avg_duration_ms: pattern.avgDurationMs,
+          success_rate: pattern.successRate,
+        }))
+      : [];
+
+    // `frequency` is the share of runs whose critical path contains the tool, so a tool on every
+    // path reads 1 and one that is usually not the slow way reads lower. The duration is the
+    // node's own, averaged over the paths it appears on.
+    const pathNodes = new Map<string, { totalMs: number; runs: number }>();
+    for (const sessionId of graphStore.getNodesBySession ? sessions.keys() : []) {
+      for (const node of analyzer.getCriticalPath(sessionId).path) {
+        const entry = pathNodes.get(node.toolName) ?? { totalMs: 0, runs: 0 };
+        entry.totalMs += node.durationMs ?? 0;
+        entry.runs += 1;
+        pathNodes.set(node.toolName, entry);
+      }
+    }
+    const critical_path: WorkflowGraphDocument["critical_path"] =
+      sessionCount > 0
+        ? [...pathNodes.entries()]
+            .map(([tool, entry]) => ({
+              tool,
+              avg_duration_ms: entry.totalMs / entry.runs,
+              frequency: entry.runs / sessionCount,
+            }))
+            .sort((a, b) => b.frequency - a.frequency || b.avg_duration_ms - a.avg_duration_ms)
+        : [];
 
     return {
       version: SPEC_VERSION,
