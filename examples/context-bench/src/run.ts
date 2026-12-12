@@ -17,11 +17,19 @@ import { adaptive, learnFromTask, seedEdges } from "./adaptive.js";
 import { representationRatio } from "./representation.js";
 import { budgetFromEnv, corpusTokens, policyFor, profileFromEnv, routed } from "./routing.js";
 import { allUpfront, compiled, idIndex, lexical, progressive } from "./strategies.js";
-import { parseStrategyFlag, pickStrategies } from "./select.js";
+import {
+  assertStrategyNames,
+  parseStrategyFlag,
+  pickStrategies,
+  validateStrategyNames,
+} from "./select.js";
 import { TASKS } from "./tasks.js";
 import { MemoryStore } from "@adaptivemcp/memory";
 
 const argv = process.argv.slice(2);
+// Parsed and validated up front: a mistyped name fails whether or not `--model` is given.
+const requestedStrategies = parseStrategyFlag(argv);
+validateStrategyNames(requestedStrategies);
 // Shared with `deterministic.test.ts`, which pins the table printed below.
 const outcomes: TaskOutcome[] = deterministicOutcomes();
 
@@ -45,6 +53,12 @@ if (interesting.length > 0) {
 }
 
 const model = modelFromEnv(argv);
+if (requestedStrategies && !model) {
+  console.log(
+    `\nstrategy filter: ${requestedStrategies.join(", ")} ` +
+      "(applies to the live table; add --model to measure it)",
+  );
+}
 if (model) {
   const profile = profileFromEnv(argv);
   const budget = budgetFromEnv(argv);
@@ -89,32 +103,33 @@ if (model) {
   // a host that knows its model would actually do.
   // Named so `--strategy` can select one shape: the live half asks the model every task, and a
   // host deciding one variant should not pay for six it is not considering.
-  const liveStrategies = pickStrategies(
-    [
-      { name: "all-upfront", strategy: allUpfront },
-      { name: "lexical(top3)", strategy: lexical() },
-      { name: "progressive", strategy: progressive() },
-      { name: "compiled", strategy: compiled() },
-      { name: "index-ids", strategy: idIndex() },
-      {
-        name: "adaptive-warm",
-        strategy: adaptive(liveStore, { name: "adaptive-warm" }),
-      },
-      {
-        name: "routed",
-        strategy: routed(
-          profile,
-          {
-            retain: adaptive(liveStore, { name: "routed", session: true }),
-            fresh: progressive(),
-            everything: allUpfront,
-          },
-          { budget },
-        ),
-      },
-    ],
-    parseStrategyFlag(argv),
-  ).map((entry) => entry.strategy);
+  const namedStrategies = [
+    { name: "all-upfront", strategy: allUpfront },
+    { name: "lexical(top3)", strategy: lexical() },
+    { name: "progressive", strategy: progressive() },
+    { name: "compiled", strategy: compiled() },
+    { name: "index-ids", strategy: idIndex() },
+    {
+      name: "adaptive-warm",
+      strategy: adaptive(liveStore, { name: "adaptive-warm" }),
+    },
+    {
+      name: "routed",
+      strategy: routed(
+        profile,
+        {
+          retain: adaptive(liveStore, { name: "routed", session: true }),
+          fresh: progressive(),
+          everything: allUpfront,
+        },
+        { budget },
+      ),
+    },
+  ];
+  assertStrategyNames(namedStrategies);
+  const liveStrategies = pickStrategies(namedStrategies, requestedStrategies).map(
+    (entry) => entry.strategy,
+  );
   for (const strategy of liveStrategies) {
     for (const task of TASKS) {
       const result = strategy(task, CORPUS);
