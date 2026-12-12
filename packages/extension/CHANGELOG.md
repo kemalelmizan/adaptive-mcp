@@ -1,5 +1,11 @@
 # @adaptivemcp/extension
 
+## 0.5.14
+
+### Patch Changes
+
+- a0e1523: Every execution-graph document (JSON/YAML, Mermaid, DOT, insights) now needs only `getNodesBySession`. The capability check also required `getRootNodes`, which none of them calls (roots come from `parentId`), so a store that could answer the query returned an empty insights document and the "graph tracking not enabled" placeholders.
+
 ## 0.5.13
 
 ### Patch Changes
