@@ -418,14 +418,20 @@ export class GraphAnalyzer {
     }
 
     const sessionCount = sessions.size;
-    let totalDuration = 0;
+    // The run's duration is the sum of its nodes, the rule the forecast and the pattern stats use.
+    // A root without a duration is the orchestrator that hands the work to children, so a
+    // root-only total reported 0 ms for a 1000 ms run. A run that measured nothing is skipped
+    // rather than averaged in as 0.
+    const runDurations: number[] = [];
     let totalCost = 0;
     let successCount = 0;
 
     for (const [, sessionNodes] of sessions) {
       const root = sessionNodes.find((n) => !n.parentId);
       if (root) {
-        totalDuration += root.durationMs ?? 0;
+        if (sessionNodes.some((n) => n.durationMs !== undefined)) {
+          runDurations.push(sessionNodes.reduce((sum, n) => sum + (n.durationMs ?? 0), 0));
+        }
         totalCost += sessionNodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
         // Same rule as the extension's workflow document: a session succeeded only when every
         // node completed — a run still in progress or one the host cancelled is not a success.
@@ -437,7 +443,10 @@ export class GraphAnalyzer {
       workflowId,
       totalExecutions: sessionCount,
       successRate: sessionCount > 0 ? successCount / sessionCount : 0,
-      avgDurationMs: sessionCount > 0 ? totalDuration / sessionCount : 0,
+      avgDurationMs:
+        runDurations.length > 0
+          ? runDurations.reduce((sum, ms) => sum + ms, 0) / runDurations.length
+          : 0,
       avgCost: sessionCount > 0 ? totalCost / sessionCount : 0,
       commonPatterns: this.detectCommonPatterns(workflowId),
     };

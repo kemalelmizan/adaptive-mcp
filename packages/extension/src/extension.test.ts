@@ -515,6 +515,58 @@ describe("@adaptivemcp/extension", () => {
       expect(doc.success_rate).toBeCloseTo(0.25);
     });
 
+    it("averages a run's duration over its nodes", () => {
+      // The root is the orchestrator and carried no duration, so the document reported 0 ms for a
+      // run whose child took 1000 ms; a run that measured nothing is skipped, not counted as 0.
+      for (const run of ["dur-a", "dur-b"]) {
+        store.recordExecutionNode(
+          node({
+            id: `${run}-root`,
+            sessionId: run,
+            workflowId: "wf-dur",
+            toolName: "plan",
+            childrenIds: [`${run}-child`],
+          }),
+        );
+        store.recordExecutionNode(
+          node({
+            id: `${run}-child`,
+            sessionId: run,
+            workflowId: "wf-dur",
+            parentId: `${run}-root`,
+            toolName: "work",
+            durationMs: 1000,
+          }),
+        );
+      }
+      store.recordExecutionNode(
+        node({
+          id: "dur-c-root",
+          sessionId: "dur-c",
+          workflowId: "wf-dur",
+          toolName: "plan",
+          childrenIds: ["dur-c-child"],
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: "dur-c-child",
+          sessionId: "dur-c",
+          workflowId: "wf-dur",
+          parentId: "dur-c-root",
+          toolName: "work",
+        }),
+      );
+      const controller = new ExtensionController({ memory: store });
+
+      const doc = JSON.parse(
+        controller.workflowGraphResourceText("wf-dur", "application/json") as string,
+      ) as { total_executions: number; avg_duration_ms: number };
+
+      expect(doc.total_executions).toBe(3);
+      expect(doc.avg_duration_ms).toBe(1000);
+    });
+
     it("reports the patterns and the critical-path tools, not two empty lists", () => {
       // Both fields are part of the document and were hard-coded `[]`, so a workflow graph never
       // carried what the analyzer already derives from the same nodes.

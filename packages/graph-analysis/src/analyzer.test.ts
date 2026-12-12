@@ -601,6 +601,54 @@ describe("@adaptivemcp/graph-analysis GraphAnalyzer", () => {
     expect(stats.successRate).toBeCloseTo(0.25);
   });
 
+  it("averages a run's duration over its nodes, skipping a run that measured nothing", () => {
+    // The root carried no duration (an orchestrator), so a root-only total reported 0 ms for a
+    // 1000 ms run; the pattern stats and the forecast already summed the nodes.
+    for (const session of ["d1", "d2"]) {
+      store.recordExecutionNode(
+        node({
+          id: `${session}-root`,
+          sessionId: session,
+          workflowId: "wf-duration",
+          toolName: "plan",
+          childrenIds: [`${session}-child`],
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: `${session}-child`,
+          sessionId: session,
+          workflowId: "wf-duration",
+          parentId: `${session}-root`,
+          toolName: "work",
+          durationMs: 1000,
+        }),
+      );
+    }
+    store.recordExecutionNode(
+      node({
+        id: "d3-root",
+        sessionId: "d3",
+        workflowId: "wf-duration",
+        toolName: "plan",
+        childrenIds: ["d3-child"],
+      }),
+    );
+    store.recordExecutionNode(
+      node({
+        id: "d3-child",
+        sessionId: "d3",
+        workflowId: "wf-duration",
+        parentId: "d3-root",
+        toolName: "work",
+      }),
+    );
+
+    const stats = analyzer.getWorkflowStats("wf-duration");
+    expect(stats.totalExecutions).toBe(3);
+    expect(stats.avgDurationMs).toBe(1000);
+  });
+
   it("counts a pattern success only when the session completed", () => {
     // The same rule as `getWorkflowStats`: `common_patterns[].success_rate` used "no failed
     // node", so an in-progress or cancelled run of the pattern counted as a success.
