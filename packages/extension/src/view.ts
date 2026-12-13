@@ -120,8 +120,18 @@ export interface ToolMetadataView {
     /** Suggested sampling parameters for this tool's next LLM turn (from a `sampling` recommendation). */
     sampling?: SamplingRecommendationPayload;
   };
-  /** Learned from observed behavior. */
-  insights: Record<string, { value: unknown; confidence: number; source: string }>;
+  /**
+   * Learned from observed behavior.
+   *
+   * `observedAt` and `sampleSize` travel with the value: without the divisor a client cannot tell
+   * a duration average computed from 200 observations from one computed from 2 — the reason
+   * `stats.duration_count` exists beside `avg_duration_ms`. A record written before `sampleSize`
+   * existed simply omits it.
+   */
+  insights: Record<
+    string,
+    { value: unknown; confidence: number; source: string; observedAt: string; sampleSize?: number }
+  >;
   /** Suggested adaptations. */
   recommendations: Array<{ type: string; payload: unknown; rationale: string }>;
   /** Raw accumulated stats. */
@@ -158,7 +168,13 @@ export function toToolMetadataView(
 ): ToolMetadataView {
   const insights: ToolMetadataView["insights"] = {};
   for (const i of record.insights) {
-    insights[i.key] = { value: i.value, confidence: i.confidence, source: i.source };
+    insights[i.key] = {
+      value: i.value,
+      confidence: i.confidence,
+      source: i.source,
+      observedAt: i.observedAt,
+      ...(i.sampleSize !== undefined ? { sampleSize: i.sampleSize } : {}),
+    };
   }
 
   // Extract budget and approval recommendations

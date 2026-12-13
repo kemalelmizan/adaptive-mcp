@@ -50,6 +50,44 @@ describe("@adaptivemcp/extension", () => {
     expect(view.stats.failure_rate).toBe(0);
   });
 
+  it("carries an insight's observedAt and sampleSize into the view", () => {
+    // The view is the published artifact, and it dropped both: a client could see a duration
+    // average but not that it came from seven observations — the same divisor problem
+    // `stats.duration_count` exists to solve. A record from before `sampleSize` existed omits it
+    // rather than pretending to a count.
+    store.ensureTool("deploy_service", "srv");
+    const observedAt = "2026-12-13T00:00:00.000Z";
+    store.addInsight({
+      toolName: "deploy_service",
+      serverName: "srv",
+      key: "avg_duration_ms",
+      value: 200,
+      confidence: 0.6,
+      source: "telemetry",
+      observedAt,
+      sampleSize: 7,
+    });
+    store.addInsight({
+      toolName: "deploy_service",
+      serverName: "srv",
+      key: "legacy_value",
+      value: 1,
+      confidence: 0.5,
+      source: "evaluation",
+      observedAt,
+    });
+
+    const view = toToolMetadataView(store.getTool("deploy_service", "srv")!);
+    expect(view.insights.avg_duration_ms).toEqual({
+      value: 200,
+      confidence: 0.6,
+      source: "telemetry",
+      observedAt,
+      sampleSize: 7,
+    });
+    expect(view.insights.legacy_value).not.toHaveProperty("sampleSize");
+  });
+
   it("promotes a `sampling` recommendation into annotation.sampling", () => {
     store.ensureTool("flaky_tool", "srv");
     store.addRecommendation({
