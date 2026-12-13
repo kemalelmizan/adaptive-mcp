@@ -71,6 +71,13 @@ cost rising 10% per evaluation stays under the 30% per-evaluation threshold ever
 time. For a recent-versus-lifetime window, `computeMetricDrift` compares the latest
 hourly metric cell against the lifetime cell without needing a baseline insight.
 
+Workflow-level insights follow the same rule one level up: `workflow_failure_rate`,
+`critical_path_bottleneck`, `workflow_fan_out` and `repetition_detected` describe the
+session just evaluated, so `evaluateWorkflow` withdraws them before writing the ones
+that session asserts. `workflow_duration_ms` and `workflow_cost` are measurements and
+are overwritten instead, so the last session evaluated by `evaluateAllWorkflows`
+decides the workflow-level verdicts.
+
 ## License
 
 Released under the [MIT License](../../LICENSE). Copyright (c) 2026 Kemal Elmizan.

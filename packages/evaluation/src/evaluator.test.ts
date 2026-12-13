@@ -374,6 +374,68 @@ describe("@adaptivemcp/evaluation", () => {
       const insights = evaluator.evaluateAllWorkflows();
       expect(insights.some((i) => i.key === "workflow_common_pattern")).toBe(false);
     });
+
+    it("withdraws workflow verdicts the latest session no longer shows", () => {
+      // Session 1 fails, branches, repeats a two-tool cycle and has a 1.5 s node, so the workflow
+      // record keeps all four verdicts. Session 2 of the same workflow is one healthy, linear call:
+      // the measurements move to it (duration 10 ms), so the verdicts about session 1 must not
+      // stand beside them.
+      const chain = ["tool_a", "tool_b", "tool_a", "tool_b", "tool_a", "tool_b"];
+      const ids = chain.map((_, i) => `s1-${i}`);
+      chain.forEach((toolName, i) => {
+        store.recordExecutionNode(
+          node({
+            id: ids[i]!,
+            sessionId: "s1",
+            workflowId: "wf-stale",
+            toolName,
+            parentId: i === 0 ? undefined : ids[i - 1],
+            // The root fans out to the chain and one extra child, so fan-out is 2.
+            childrenIds:
+              i === 0 ? [ids[1]!, "s1-extra"] : i === chain.length - 1 ? [] : [ids[i + 1]!],
+            durationMs: i === 0 ? 1500 : 50,
+            status: i === 1 ? "failed" : "completed",
+          }),
+        );
+      });
+      store.recordExecutionNode(
+        node({
+          id: "s1-extra",
+          sessionId: "s1",
+          workflowId: "wf-stale",
+          toolName: "tool_x",
+          parentId: ids[0]!,
+        }),
+      );
+
+      evaluator.evaluateWorkflow("s1");
+      const verdicts = [
+        "workflow_failure_rate",
+        "critical_path_bottleneck",
+        "workflow_fan_out",
+        "repetition_detected",
+      ];
+      const stored = () => store.getTool("wf-stale")?.insights ?? [];
+      for (const key of verdicts) {
+        expect(stored().some((i) => i.key === key)).toBe(true);
+      }
+
+      store.recordExecutionNode(
+        node({
+          id: "s2-0",
+          sessionId: "s2",
+          workflowId: "wf-stale",
+          toolName: "solo",
+          durationMs: 10,
+        }),
+      );
+      evaluator.evaluateWorkflow("s2");
+
+      for (const key of verdicts) {
+        expect(stored().some((i) => i.key === key)).toBe(false);
+      }
+      expect(stored().find((i) => i.key === "workflow_duration_ms")?.value).toBe(10);
+    });
   });
 
   describe("repetition detection (ROADMAP 6d)", () => {

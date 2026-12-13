@@ -16,6 +16,18 @@ export interface EvaluationOptions {
 }
 
 /**
+ * Workflow insights that assert a condition about the session just evaluated. Like the
+ * per-tool verdicts, they are withdrawn when the latest session does not show them; the
+ * measurements (`workflow_duration_ms`, `workflow_cost`) are overwritten instead.
+ */
+const WORKFLOW_VERDICTS = [
+  "workflow_failure_rate",
+  "critical_path_bottleneck",
+  "workflow_fan_out",
+  "repetition_detected",
+] as const;
+
+/**
  * Turns accumulated telemetry into learned insights.
  *
  * This is the "evaluate -> remember" step of the adaptation loop: it reads the
@@ -159,7 +171,16 @@ export class Evaluator {
     }
 
     // Repeated tool sequences (doom-loop detection, ROADMAP 6d)
-    insights.push(...this.detectRepetition(nodes, workflowId));
+    const repetition = this.detectRepetition(nodes, workflowId);
+    insights.push(...repetition);
+
+    // A workflow-level verdict describes the session just evaluated, and the keys are per
+    // workflow: withdraw all four, then write back the ones this session asserts. Otherwise an
+    // earlier session's failure, bottleneck or repetition stood for ever while the measurements
+    // beside it (`workflow_duration_ms`, `workflow_cost`) moved on.
+    for (const key of WORKFLOW_VERDICTS) {
+      this.memory.clearInsight(workflowId, key, root.serverName);
+    }
 
     // Persist all insights
     for (const insight of insights) {
