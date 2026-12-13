@@ -128,6 +128,71 @@ describe("OAuthMiddleware", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("refreshes once when two calls find the token expiring together", async () => {
+    // Refresh-token rotation: the server accepts the first refresh and rejects a second use of
+    // the same grant (`invalid_grant`). Two concurrent calls each refreshed, so one of them
+    // failed with "No valid OAuth token" even though a fresh token existed by then.
+    let refreshes = 0;
+    const fetchMock = vi.fn(async () => {
+      refreshes += 1;
+      await Promise.resolve();
+      if (refreshes > 1) return jsonResponse({ error: "invalid_grant" }, false, 400);
+      return jsonResponse({ access_token: "new-1", refresh_token: "rt2", expires_in: 3600 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new InMemoryOAuthTokenStore();
+    await store.setToken("github", {
+      accessToken: "old",
+      refreshToken: "rt1",
+      expiresAt: Date.now() + 1000,
+    });
+    const middleware = new OAuthMiddleware(store, { github: config }, ["github"]);
+
+    const first = call("github");
+    const second = call("github");
+    await Promise.all([middleware.beforeCall(first), middleware.beforeCall(second)]);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(first.credentials?.authorization).toBe("Bearer new-1");
+    expect(second.credentials?.authorization).toBe("Bearer new-1");
+    expect(await store.getToken("github")).toMatchObject({ refreshToken: "rt2" });
+  });
+
+  it("refreshes again after the joined refresh has finished", async () => {
+    // The single-flight entry is cleared when it settles; leaving it in place made every later
+    // refresh return the first result, so a token could never be renewed twice.
+    let refreshes = 0;
+    const fetchMock = vi.fn(async () => {
+      refreshes += 1;
+      return jsonResponse({
+        access_token: `new-${refreshes}`,
+        refresh_token: "rt",
+        expires_in: 3600,
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const store = new InMemoryOAuthTokenStore();
+    await store.setToken("github", {
+      accessToken: "old",
+      refreshToken: "rt",
+      expiresAt: Date.now() + 1000,
+    });
+    const middleware = new OAuthMiddleware(store, { github: config }, ["github"]);
+
+    const first = call("github");
+    await middleware.beforeCall(first);
+    expect(first.credentials?.authorization).toBe("Bearer new-1");
+
+    // Time passes: the token is again inside the refresh buffer.
+    const renewed = (await store.getToken("github"))!;
+    await store.setToken("github", { ...renewed, expiresAt: Date.now() + 1000 });
+    const second = call("github");
+    await middleware.beforeCall(second);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(second.credentials?.authorization).toBe("Bearer new-2");
+  });
+
   it("refreshes on a 401 without throwing", async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse({ access_token: "after401", expires_in: 3600 }),

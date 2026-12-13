@@ -63,6 +63,13 @@ export class OAuthMiddleware implements Middleware {
   private serverRequiresOAuth: Set<string>;
   /** Issued CSRF `state` values, consumed single-use by `handleCallback`. */
   private pendingStates = new Map<string, { serverName: string; issuedAt: number }>();
+  /**
+   * The refresh in flight per server. Two calls that find the token expiring together must not
+   * both POST it: with refresh-token rotation the server accepts one and rejects the other
+   * (`invalid_grant`), so one of two concurrent calls failed with "No valid OAuth token" even
+   * though a fresh token existed by then.
+   */
+  private readonly refreshing = new Map<string, Promise<OAuthToken | null>>();
   private static readonly STATE_TTL_MS = 10 * 60 * 1000;
 
   constructor(
@@ -176,8 +183,19 @@ export class OAuthMiddleware implements Middleware {
     return token;
   }
 
-  /** Refresh an OAuth token using the refresh token */
-  private async refreshToken(
+  /** Refresh an OAuth token, joining the refresh already in flight for this server. */
+  private refreshToken(serverName: string, config: OAuthClientConfig): Promise<OAuthToken | null> {
+    const inFlight = this.refreshing.get(serverName);
+    if (inFlight) return inFlight;
+    const run = this.doRefresh(serverName, config).finally(() => {
+      this.refreshing.delete(serverName);
+    });
+    this.refreshing.set(serverName, run);
+    return run;
+  }
+
+  /** The network half of a refresh; callers go through `refreshToken`'s single flight. */
+  private async doRefresh(
     serverName: string,
     config: OAuthClientConfig,
   ): Promise<OAuthToken | null> {
