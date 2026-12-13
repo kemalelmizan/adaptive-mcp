@@ -267,10 +267,14 @@ export class ThinClient {
           typeof r.payload === "object" &&
           "retry" in r.payload,
       );
-    if (rec && rec.payload && typeof rec.payload === "object" && "retry" in rec.payload) {
-      return (rec.payload as { retry: RetryPolicy }).retry;
-    }
-    return this.defaultRetry;
+    // The recommendation is store data — hand-edited, imported, or written by another version —
+    // so its shape is checked before it decides how many times a tool runs. A `retry` object
+    // without a usable `maxAttempts` used to produce `Math.max(1, undefined)` = NaN, i.e. **zero
+    // attempts**: the handler was never called, the call was recorded as a failure ("no attempt"),
+    // and that failure fed the rates the gate and the orchestrator read. Advice that cannot be
+    // parsed is no advice; the host's default policy applies.
+    const retry = (rec?.payload as { retry?: unknown } | undefined)?.retry;
+    return isRetryPolicy(retry) ? retry : this.defaultRetry;
   }
 
   private async executeWithRetry(
@@ -278,7 +282,13 @@ export class ThinClient {
     call: PlannedCall,
     policy: RetryPolicy,
   ): Promise<{ ok: boolean; error?: string; output?: unknown; attempts: number }> {
-    const attempts = policy.enabled ? Math.max(1, policy.maxAttempts) : 1;
+    // One attempt is the floor even if a caller hands over a malformed policy: "zero attempts"
+    // silently skips the tool and reports a failure that never happened.
+    const wanted =
+      Number.isFinite(policy.maxAttempts) && policy.maxAttempts >= 1
+        ? Math.floor(policy.maxAttempts)
+        : 1;
+    const attempts = policy.enabled ? wanted : 1;
     let last: { ok: boolean; error?: string; output?: unknown } = {
       ok: false,
       error: "no attempt",
@@ -321,6 +331,21 @@ export class ThinClient {
       error: patch.error ?? result.error,
     };
   }
+}
+
+/** Is this the `RetryPolicy` shape the type promises (and the loop can execute)? */
+function isRetryPolicy(value: unknown): value is RetryPolicy {
+  if (value === null || typeof value !== "object") return false;
+  const policy = value as Record<string, unknown>;
+  return (
+    typeof policy.enabled === "boolean" &&
+    typeof policy.maxAttempts === "number" &&
+    Number.isFinite(policy.maxAttempts) &&
+    policy.maxAttempts >= 1 &&
+    typeof policy.baseDelayMs === "number" &&
+    Number.isFinite(policy.baseDelayMs) &&
+    policy.baseDelayMs >= 0
+  );
 }
 
 function delay(ms: number): Promise<void> {

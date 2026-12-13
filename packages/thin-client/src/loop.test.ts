@@ -191,6 +191,64 @@ describe("@adaptivemcp/thin-client", () => {
     expect(hooks).toEqual(["onError:transport exploded"]);
   });
 
+  it("ignores a malformed retry recommendation instead of skipping the tool", async () => {
+    // The recommendation is store data. A `retry` object without `maxAttempts` made the loop
+    // compute NaN attempts, so the handler never ran and the call was recorded as a failure
+    // ("no attempt") — which then fed the very failure rate the orchestrator reads.
+    store.ensureTool("search_customer", "srv");
+    store.addRecommendation({
+      toolName: "search_customer",
+      serverName: "srv",
+      type: "workflow",
+      payload: { retry: { enabled: true } },
+      rationale: "hand-edited row",
+      confidence: 0.9,
+      generatedAt: new Date().toISOString(),
+    });
+    const recorded: Array<[boolean, string | undefined]> = [];
+    let called = 0;
+    client = new ThinClient({ memory: store, gate });
+
+    const result = await client.run(
+      "search_customer",
+      async () => {
+        called += 1;
+        return { ok: true, output: "fine" };
+      },
+      {},
+      (ok, error) => recorded.push([ok, error]),
+    );
+
+    expect(called).toBe(1);
+    expect(result).toMatchObject({ executed: true, output: "fine", attempts: 1 });
+    expect(recorded).toEqual([[true, undefined]]);
+  });
+
+  it("never runs zero attempts for a policy below the floor", async () => {
+    // Even if a caller passes a malformed policy straight to `run`, one attempt is the floor:
+    // "zero attempts" is a silent skip reported as a failure.
+    store.ensureTool("search_customer", "srv");
+    client = new ThinClient({
+      memory: store,
+      gate,
+      defaultRetry: { enabled: true, maxAttempts: 0, baseDelayMs: 0 },
+    });
+    let called = 0;
+
+    const result = await client.run(
+      "search_customer",
+      async () => {
+        called += 1;
+        return { ok: true, output: "fine" };
+      },
+      {},
+      () => {},
+    );
+
+    expect(called).toBe(1);
+    expect(result.executed).toBe(true);
+  });
+
   it("fails the graph node when the handler throws", async () => {
     // The node is created by `beforeCall`, and only a non-throwing result failed it, so a thrown
     // transport left the node `started` forever: the session read as still in progress and the
