@@ -1,5 +1,12 @@
 # @adaptivemcp/examples
 
+## 0.0.57
+
+### Patch Changes
+
+- Updated dependencies [6ea0101]
+  - @adaptivemcp/graph-analysis@0.2.14
+
 ## 0.0.56
 
 ### Patch Changes
