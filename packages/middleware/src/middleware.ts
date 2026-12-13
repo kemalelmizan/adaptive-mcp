@@ -48,7 +48,7 @@ export interface MiddlewareContext {
  * may, however, call an injected MCP client (e.g. a compressor server).
  */
 export interface Middleware {
-  /** Stable identifier; also the key in the YAML `middleware` map. */
+  /** Stable identifier; also the key in the YAML `middleware` map. Unique within a chain. */
   name: string;
 
   /**

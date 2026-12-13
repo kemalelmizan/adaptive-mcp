@@ -39,8 +39,19 @@ export class MiddlewareChain {
     this.serverName = options.serverName;
   }
 
-  /** Register a middleware. Returns `this` for chaining (D2: explicit `use()`). */
+  /**
+   * Register a middleware. Returns `this` for chaining (D2: explicit `use()`).
+   *
+   * Names are the keys of the derived view, so a duplicate would silently replace the
+   * earlier middleware's fragment; it is rejected here instead (`HeadroomMiddleware`,
+   * for one, hard-codes `name = "headroom"`, so two compressors are easy to register).
+   */
   use(mw: Middleware): this {
+    if (this.middlewares.some((registered) => registered.name === mw.name)) {
+      throw new Error(
+        `Duplicate middleware name "${mw.name}": names key the derived view, so each middleware in a chain needs its own`,
+      );
+    }
     this.middlewares.push(mw);
     return this;
   }

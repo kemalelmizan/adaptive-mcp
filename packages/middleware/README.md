@@ -18,7 +18,10 @@ Every hook is optional. `beforeCall` runs in registration order; `afterCall`
 and `onError` run in reverse registration order, so the last-registered
 middleware sees the final output first. `contributeView` fragments are
 collected into a `{ [name]: fragment }` map, keyed by each middleware's
-`name`.
+`name`; names must be unique within a chain, and `use()` throws on a duplicate
+rather than letting the later fragment silently replace the earlier one
+(`HeadroomMiddleware` hard-codes `name = "headroom"`, so two compressors would
+collide).
 
 `init` runs once, lazily, before the middleware's first async hook
 (`beforeCall` / `afterCall` / `onError`); a middleware registered after the

@@ -217,6 +217,41 @@ describe("middleware init", () => {
   });
 });
 
+describe("middleware names", () => {
+  it("rejects a duplicate name instead of silently dropping a view fragment", () => {
+    // `contributeView()` is a map keyed by name. Two middlewares sharing one (e.g. two
+    // `HeadroomMiddleware` instances, whose name is hard-coded) left one fragment in the map and
+    // nothing said the other was lost.
+    const chain = makeChain().use({
+      name: "headroom",
+      contributeView: () => ({ hash: "first" }),
+    });
+
+    expect(() =>
+      chain.use({ name: "headroom", contributeView: () => ({ hash: "second" }) }),
+    ).toThrow(/Duplicate middleware name "headroom"/);
+
+    // The rejected middleware was not registered, so the first fragment survives.
+    expect(chain.names()).toEqual(["headroom"]);
+    expect(chain.contributeView()).toEqual({ headroom: { hash: "first" } });
+  });
+
+  it("rejects the same instance registered twice", () => {
+    const chain = makeChain();
+    const logger: Middleware = { name: "logger", beforeCall: () => {} };
+    chain.use(logger);
+
+    expect(() => chain.use(logger)).toThrow(/Duplicate middleware name "logger"/);
+    expect(chain.names()).toEqual(["logger"]);
+  });
+
+  it("allows the same name on different chains", () => {
+    // Names are a per-chain map key; two runtimes may each own a `headroom`.
+    expect(makeChain().use({ name: "headroom" }).names()).toEqual(["headroom"]);
+    expect(makeChain().use({ name: "headroom" }).names()).toEqual(["headroom"]);
+  });
+});
+
 describe("the chain's error hook", () => {
   it("runs onError in reverse registration order", async () => {
     // D5: beforeCall in registration order, afterCall/onError in reverse.
