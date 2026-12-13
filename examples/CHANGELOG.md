@@ -1,5 +1,12 @@
 # @adaptivemcp/examples
 
+## 0.0.50
+
+### Patch Changes
+
+- Updated dependencies [74df090]
+  - @adaptivemcp/mcp-binary@0.2.4
+
 ## 0.0.49
 
 ### Patch Changes
