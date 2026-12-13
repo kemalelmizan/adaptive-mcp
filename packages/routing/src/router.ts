@@ -20,9 +20,13 @@ export interface ModelOption {
 }
 
 export interface BudgetPolicy {
-  /** Soft budget per tool, in the same currency unit as recorded cost. */
+  /**
+   * Soft budget per tool, in the same currency unit as recorded cost. `0` allows no spend, so the
+   * first cent warns; a tool that has spent nothing is never "over budget". A negative limit is
+   * not a budget and is ignored.
+   */
   perToolLimit?: number;
-  /** Soft budget per server. */
+  /** Soft budget per server, with the same zero/negative rule as `perToolLimit`. */
   perServerLimit?: number;
   /**
    * The unit the limits are in, e.g. `"EUR"`. Recorded costs carry their own currency per event,
@@ -233,19 +237,26 @@ export class Router {
    */
   private checkBudget(record: ToolRecord): ToolRecord["recommendations"] {
     const out: ToolRecord["recommendations"] = [];
+    // `spent > 0` is what makes a zero limit mean "no spend": the 80% test alone marked a tool
+    // with `spent: 0` over a `limit: 0` as over budget, i.e. every never-run tool warned. A
+    // negative limit is not a budget and is ignored.
     const perToolLimit = this.budget.perToolLimit;
-    if (perToolLimit != null && record.stats.totalCost >= perToolLimit * 0.8) {
-      out.push(
-        this.budgetRecommendation(record, "perToolLimit", perToolLimit, record.stats.totalCost),
-      );
+    const toolSpent = record.stats.totalCost;
+    if (
+      perToolLimit != null &&
+      perToolLimit >= 0 &&
+      toolSpent > 0 &&
+      toolSpent >= perToolLimit * 0.8
+    ) {
+      out.push(this.budgetRecommendation(record, "perToolLimit", perToolLimit, toolSpent));
     }
     const perServerLimit = this.budget.perServerLimit;
-    if (perServerLimit != null && record.serverName !== undefined) {
+    if (perServerLimit != null && perServerLimit >= 0 && record.serverName !== undefined) {
       const spent = this.memory
         .allTools()
         .filter((other) => other.serverName === record.serverName)
         .reduce((sum, other) => sum + other.stats.totalCost, 0);
-      if (spent >= perServerLimit * 0.8) {
+      if (spent > 0 && spent >= perServerLimit * 0.8) {
         out.push(this.budgetRecommendation(record, "perServerLimit", perServerLimit, spent));
       }
     }

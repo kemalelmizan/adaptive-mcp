@@ -32,7 +32,10 @@ router.routeAll(); // writes `model` + `routing` recommendations into the store
 
 - `routeAll()` / `routeTool(toolName)`: derive routing recommendations from observed stats.
 - Emits `model` and `routing` recommendations into the store.
-- Warns when projected cost crosses ~80% of a configured budget.
+- Warns when projected cost crosses ~80% of a configured budget. A limit of
+  `0` allows no spend: the first cent is reported as over budget, while a tool
+  or server that has spent nothing never is. A negative limit is not a budget
+  and is ignored.
 
 ### Defaults
 

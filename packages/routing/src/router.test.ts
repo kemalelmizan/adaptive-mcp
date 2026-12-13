@@ -270,6 +270,48 @@ describe("@adaptivemcp/routing", () => {
     expect(recs.some((r) => "perServerLimit" in (r.payload as object))).toBe(false);
   });
 
+  it("does not call a zero limit over budget for a tool that has spent nothing", () => {
+    // `spent >= limit * 0.8` is true for every tool when the limit is 0, so every tool — including
+    // one that never ran — was told it was over budget. A zero limit allows no spend, so it must
+    // warn on the first cent, not on zero.
+    store.ensureTool("never_ran", "srv");
+    router = new Router({ memory: store, budget: { perToolLimit: 0 } });
+    router.routeTool("never_ran", "srv");
+
+    const recs = store.getTool("never_ran", "srv")?.recommendations ?? [];
+    expect(recs.some((r) => r.type === "routing")).toBe(false);
+  });
+
+  it("warns on the first cent spent against a zero limit", () => {
+    record(store, "spender", { calls: 1, failRate: 0, durationMs: 10, cost: 0.01 });
+    router = new Router({ memory: store, budget: { perToolLimit: 0 } });
+    router.routeTool("spender", "srv");
+
+    const budget = store
+      .getTool("spender", "srv")
+      ?.recommendations.find((r) => r.type === "routing");
+    expect(budget?.payload).toMatchObject({ perToolLimit: 0, spent: 0.01, status: "over_budget" });
+  });
+
+  it("ignores a negative limit instead of calling a spender over budget", () => {
+    record(store, "spent_tool", { calls: 40, failRate: 0, durationMs: 50, cost: 0.05 }); // 2.00
+    router = new Router({ memory: store, budget: { perToolLimit: -1, perServerLimit: -1 } });
+    router.routeTool("spent_tool", "srv");
+
+    const recs = store.getTool("spent_tool", "srv")?.recommendations ?? [];
+    expect(recs.some((r) => r.type === "routing")).toBe(false);
+  });
+
+  it("does not warn a zero-spend server under a zero server limit", () => {
+    store.ensureTool("quiet_a", "srv");
+    store.ensureTool("quiet_b", "srv");
+    router = new Router({ memory: store, budget: { perServerLimit: 0 } });
+    router.routeTool("quiet_a", "srv");
+
+    const recs = store.getTool("quiet_a", "srv")?.recommendations ?? [];
+    expect(recs.some((r) => r.type === "routing")).toBe(false);
+  });
+
   it("routeAll processes every tool", () => {
     record(store, "a", { calls: 40, failRate: 0, durationMs: 50, cost: 0.0003 });
     record(store, "b", { calls: 40, failRate: 0, durationMs: 900, cost: 0.0021 });
