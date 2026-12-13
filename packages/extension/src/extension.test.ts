@@ -914,6 +914,60 @@ describe("@adaptivemcp/extension", () => {
     expect(controller.executionGraphDotResourceText("g1")).toContain('"g-child"');
   });
 
+  describe("graph documents after retention pruning", () => {
+    function seedPrunedBranch(): void {
+      // `a` stays; its children are older and pruned. The store does not rewrite `a.childrenIds`
+      // (pruning is documented as best-effort), so the documents must filter.
+      store.recordExecutionNode(
+        node({
+          id: "a",
+          workflowId: "wf1",
+          timestamp: new Date().toISOString(),
+          childrenIds: ["b", "c"],
+        }),
+      );
+      for (const id of ["b", "c"]) {
+        store.recordExecutionNode(
+          node({
+            id,
+            workflowId: "wf1",
+            parentId: "a",
+            timestamp: new Date(Date.now() - 60_000).toISOString(),
+          }),
+        );
+      }
+      store.pruneExecutionNodes(30_000);
+      expect(store.getNodesBySession("s1").map((n) => n.id)).toEqual(["a"]);
+    }
+
+    it("does not count pruned children in the insights fan-out", () => {
+      seedPrunedBranch();
+      const controller = new ExtensionController({ memory: store });
+      const doc = JSON.parse(
+        controller.graphInsightsResourceText("s1", "application/json") as string,
+      ) as { total_nodes: number; max_fan_out: number; parallelizable_nodes: string[] };
+
+      expect(doc.total_nodes).toBe(1);
+      expect(doc.max_fan_out).toBe(0);
+      expect(doc.parallelizable_nodes).toEqual([]);
+    });
+
+    it("does not emit edges to pruned nodes", () => {
+      seedPrunedBranch();
+      const controller = new ExtensionController({ memory: store });
+      const doc = JSON.parse(
+        controller.executionGraphResourceText("s1", "application/json") as string,
+      ) as {
+        nodes: Array<{ id: string; children: string[] }>;
+        edges: Array<{ from: string; to: string }>;
+      };
+
+      expect(doc.nodes.map((n) => n.id)).toEqual(["a"]);
+      expect(doc.nodes[0]?.children).toEqual([]);
+      expect(doc.edges).toEqual([]);
+    });
+  });
+
   describe("execution graph DOT export (Phase 12.2)", () => {
     it("returns a minimal placeholder digraph when graph tracking is not enabled", () => {
       const controller = new ExtensionController({ memory: {} as never });

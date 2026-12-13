@@ -210,10 +210,19 @@ export class ExtensionController {
     const nextCursor = hasMore ? pageNodes[pageNodes.length - 1]?.id : undefined;
 
     const doc = buildExecutionGraph(pageNodes, { version: SPEC_VERSION, sessionId, nextCursor });
-    // Edges reflect the full graph, not just this page (see docstring above).
+    // Edges reflect the full graph, not just this page (see docstring above) — but only nodes the
+    // store still has. Retention pruning deletes a node without rewriting the surviving rows'
+    // `childrenIds`, so an unfiltered edge pointed at a node the document does not contain.
+    const nodeIds = new Set(allNodes.map((n) => n.id));
+    const childrenOf = (node: ExecutionNode): string[] =>
+      node.childrenIds.filter((childId) => nodeIds.has(childId));
     doc.edges = allNodes.flatMap((n) =>
-      n.childrenIds.map((childId) => ({ from: n.id, to: childId })),
+      childrenOf(n).map((childId) => ({ from: n.id, to: childId })),
     );
+    doc.nodes = doc.nodes.map((rendered) => ({
+      ...rendered,
+      children: (rendered.children ?? []).filter((childId) => nodeIds.has(childId)),
+    }));
 
     doc.etag = computeEtag({
       version: doc.version,
@@ -505,10 +514,14 @@ export class ExtensionController {
     const total_duration_ms = nodes.reduce((sum, n) => sum + (n.durationMs ?? 0), 0);
     const total_cost = nodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
     const failed_nodes = nodes.filter((n) => n.status === "failed").length;
-    const max_fan_out = nodes.length > 0 ? Math.max(...nodes.map((n) => n.childrenIds.length)) : 0;
-    const parallelizable_nodes = nodes
-      .filter((n) => n.childrenIds.length > 1)
-      .map((n) => n.toolName);
+    // Only children the store still has: pruning removes a node without rewriting the surviving
+    // rows' `childrenIds`, and counting the dangling ids reported a fan-out of 2 for a session
+    // with one node in it.
+    const nodeIds = new Set(nodes.map((n) => n.id));
+    const childCount = (node: ExecutionNode): number =>
+      node.childrenIds.filter((childId) => nodeIds.has(childId)).length;
+    const max_fan_out = nodes.length > 0 ? Math.max(...nodes.map(childCount)) : 0;
+    const parallelizable_nodes = nodes.filter((n) => childCount(n) > 1).map((n) => n.toolName);
     const critical_path = this.getCriticalPath(nodes).map((n) => n.toolName);
 
     return {
