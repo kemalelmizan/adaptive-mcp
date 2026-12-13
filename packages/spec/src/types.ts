@@ -600,6 +600,15 @@ export interface Store {
   /** Record a learned insight derived from observed behavior. */
   addInsight(insight: Insight): ToolRecord;
 
+  /**
+   * Remove one learned insight by key. Insights are a last-value-per-key map,
+   * so a threshold verdict (`cost_drift`, `latency_regression`, …) that no
+   * longer holds has to be withdrawn; otherwise the record keeps asserting a
+   * condition the stats now contradict. A key that is absent is a no-op, and
+   * the record is returned unchanged.
+   */
+  clearInsight(toolName: string, key: string, serverName?: string): ToolRecord;
+
   /** Store a suggested adaptation. */
   addRecommendation(rec: Recommendation): ToolRecord;
 

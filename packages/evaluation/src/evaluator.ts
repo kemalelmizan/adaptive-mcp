@@ -421,7 +421,8 @@ export class Evaluator {
     // invocation, so `invocations` is the honest fallback there.
     const timedInvocations = stats.durationCount ?? stats.invocations;
 
-    if (stats.failureRate >= this.failureRateThreshold) {
+    const failureRateHigh = stats.failureRate >= this.failureRateThreshold;
+    if (failureRateHigh) {
       insights.push({
         toolName: record.toolName,
         serverName: record.serverName,
@@ -447,7 +448,11 @@ export class Evaluator {
       });
     }
 
-    // Cost drift detection
+    // Cost drift detection. A drift is a *state*, not an event: while the comparison holds, the
+    // baseline is held (so the verdict is re-asserted on each evaluation instead of being absorbed
+    // by the next baseline update) and refreshes its `currentAvg`. When the cost comes back within
+    // the threshold the verdict is withdrawn and the baseline rebased to the current average.
+    let costDrifted = false;
     if (stats.totalCost > 0 && stats.invocations >= this.minInvocations * 2) {
       const avgCost = stats.totalCost / stats.invocations;
       // Check if we have a previous cost baseline in insights
@@ -459,6 +464,7 @@ export class Evaluator {
         const drift = (avgCost - costInsight.value) / costInsight.value;
         if (Math.abs(drift) > 0.3) {
           // 30% drift threshold
+          costDrifted = true;
           insights.push({
             toolName: record.toolName,
             serverName: record.serverName,
@@ -475,20 +481,24 @@ export class Evaluator {
           });
         }
       }
-      // Update or create cost baseline
-      insights.push({
-        toolName: record.toolName,
-        serverName: record.serverName,
-        key: "avg_cost_per_invocation",
-        value: avgCost,
-        confidence: confidenceFor(stats.invocations),
-        source: "telemetry",
-        observedAt: new Date().toISOString(),
-        sampleSize: stats.invocations,
-      });
+      // Update or create cost baseline — unless the drift is still active, in which case the
+      // pre-drift level is the reference the verdict is measured against.
+      if (!costDrifted) {
+        insights.push({
+          toolName: record.toolName,
+          serverName: record.serverName,
+          key: "avg_cost_per_invocation",
+          value: avgCost,
+          confidence: confidenceFor(stats.invocations),
+          source: "telemetry",
+          observedAt: new Date().toISOString(),
+          sampleSize: stats.invocations,
+        });
+      }
     }
 
     // Latency regression detection
+    let latencyRegressed = false;
     if (stats.avgDurationMs != null && stats.invocations >= this.minInvocations * 2) {
       const latencyInsight = record.insights.find((i) => i.key === "avg_duration_ms_baseline");
       // Same guard, and this one is reachable: a sub-millisecond tool records 0ms, so the
@@ -498,6 +508,7 @@ export class Evaluator {
         const regression = (stats.avgDurationMs - latencyInsight.value) / latencyInsight.value;
         if (regression > 0.5) {
           // 50% regression threshold
+          latencyRegressed = true;
           insights.push({
             toolName: record.toolName,
             serverName: record.serverName,
@@ -514,17 +525,20 @@ export class Evaluator {
           });
         }
       }
-      // Update or create latency baseline
-      insights.push({
-        toolName: record.toolName,
-        serverName: record.serverName,
-        key: "avg_duration_ms_baseline",
-        value: stats.avgDurationMs,
-        confidence: confidenceFor(timedInvocations),
-        source: "telemetry",
-        observedAt: new Date().toISOString(),
-        sampleSize: timedInvocations,
-      });
+      // Update or create latency baseline — held while the regression is active, for the same
+      // reason as the cost baseline.
+      if (!latencyRegressed) {
+        insights.push({
+          toolName: record.toolName,
+          serverName: record.serverName,
+          key: "avg_duration_ms_baseline",
+          value: stats.avgDurationMs,
+          confidence: confidenceFor(timedInvocations),
+          source: "telemetry",
+          observedAt: new Date().toISOString(),
+          sampleSize: timedInvocations,
+        });
+      }
     }
 
     // Approval friction tracking
@@ -555,6 +569,7 @@ export class Evaluator {
     // Context cost tracking (output tokens): always record the average, and
     // flag a `context_cost_high` when it crosses the threshold, so a host can
     // budget/manage context ("this tool is verbose").
+    let contextHigh = false;
     if (stats.avgOutputTokens != null && stats.invocations >= this.minInvocations) {
       insights.push({
         toolName: record.toolName,
@@ -567,6 +582,7 @@ export class Evaluator {
         sampleSize: stats.invocations,
       });
       if (stats.avgOutputTokens >= this.contextCostThreshold) {
+        contextHigh = true;
         insights.push({
           toolName: record.toolName,
           serverName: record.serverName,
@@ -578,6 +594,24 @@ export class Evaluator {
           sampleSize: stats.invocations,
         });
       }
+    }
+
+    // A record's insights are a last-value-per-key map, so a threshold insight that is only
+    // written while the condition holds goes stale the moment the condition fails: the record
+    // would keep publishing `latency_regression: +200%` for a tool that is fast again. Withdraw
+    // each verdict that is not re-asserted by this evaluation. Measurements (`avg_duration_ms`,
+    // `avg_output_tokens`, the baselines) are untouched; they describe the current sample.
+    if (!failureRateHigh) {
+      this.memory.clearInsight(record.toolName, "observed_failure_rate", record.serverName);
+    }
+    if (!costDrifted) {
+      this.memory.clearInsight(record.toolName, "cost_drift", record.serverName);
+    }
+    if (!latencyRegressed) {
+      this.memory.clearInsight(record.toolName, "latency_regression", record.serverName);
+    }
+    if (!contextHigh) {
+      this.memory.clearInsight(record.toolName, "context_cost_high", record.serverName);
     }
 
     for (const insight of insights) {

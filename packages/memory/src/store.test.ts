@@ -146,6 +146,29 @@ describe("@adaptivemcp/memory", () => {
     expect(insights[0]?.value).toBe(0.2);
   });
 
+  it("clearInsight removes one key and leaves the others alone", () => {
+    store.ensureTool("deploy_service");
+    const observedAt = new Date().toISOString();
+    for (const key of ["cost_drift", "avg_cost_per_invocation"]) {
+      store.addInsight({
+        toolName: "deploy_service",
+        key,
+        value: 1,
+        confidence: 0.9,
+        source: "evaluation",
+        observedAt,
+      });
+    }
+    store.clearInsight("deploy_service", "cost_drift");
+    const insights = store.getTool("deploy_service")?.insights ?? [];
+    expect(insights.map((i) => i.key)).toEqual(["avg_cost_per_invocation"]);
+
+    // Absent key: unchanged, and no write (the timestamp is the tell).
+    const before = store.getTool("deploy_service")?.updatedAt;
+    const after = store.clearInsight("deploy_service", "cost_drift");
+    expect(after.updatedAt).toBe(before);
+  });
+
   it("addRecommendation appends and clearRecommendations removes by type", () => {
     store.ensureTool("deploy_service");
     store.addRecommendation({

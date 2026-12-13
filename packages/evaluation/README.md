@@ -43,7 +43,33 @@ const insights = evaluator.evaluateAll();
 | `failureRateThreshold` | `0.1`   | Failure rate at/above which a `observed_failure_rate` insight is emitted. |
 | `minInvocations`       | `10`    | Minimum invocations before a tool is evaluated (avoids low-sample noise). |
 
-Insights emitted: `observed_failure_rate` and `avg_duration_ms`.
+Measurements: `avg_duration_ms`, `avg_output_tokens`, `avg_duration_ms_baseline` and
+`avg_cost_per_invocation`. Threshold verdicts are described below.
+
+### Threshold verdicts
+
+Some insights are verdicts about the tool **now**, not measurements:
+
+| Insight                 | Written while                                   | Withdrawn when               |
+| ----------------------- | ----------------------------------------------- | ---------------------------- |
+| `observed_failure_rate` | failure rate ≥ `failureRateThreshold`           | the rate falls back under it |
+| `cost_drift`            | average cost differs from its baseline by > 30% | back within 30%              |
+| `latency_regression`    | average duration is > 50% above its baseline    | back within 50%              |
+| `context_cost_high`     | average output tokens ≥ `contextCostThreshold`  | it drops below               |
+
+A record keeps one insight per key, so a verdict written only while its condition
+holds would otherwise outlive the condition: a tool that recovered kept publishing
+`latency_regression: +200%`. Each evaluation withdraws the verdicts it did not
+re-assert (`Store.clearInsight`), and the baseline is **held** while a drift stands —
+rebasing it on every evaluation would absorb the very drift being reported. Once the
+metric returns within the threshold, the verdict is withdrawn and the baseline is
+rebased to the current average.
+
+The baseline is the lifetime mean at the last stable evaluation and the comparison
+uses the current lifetime mean. That catches a step change but not a slow ramp: a
+cost rising 10% per evaluation stays under the 30% per-evaluation threshold every
+time. For a recent-versus-lifetime window, `computeMetricDrift` compares the latest
+hourly metric cell against the lifetime cell without needing a baseline insight.
 
 ## License
 

@@ -39,6 +39,7 @@ function recordTimed(
   calls: number,
   durationMs: number,
   batch = 0,
+  options: { amount?: number; outputTokens?: number } = {},
 ): void {
   store.ensureTool(toolName, "srv");
   for (let i = 0; i < calls; i++) {
@@ -49,7 +50,10 @@ function recordTimed(
       timestamp: new Date().toISOString(),
       durationMs,
       status: "completed",
-      cost: { amount: 0.01, currency: "USD" },
+      cost: { amount: options.amount ?? 0.01, currency: "USD" },
+      ...(options.outputTokens !== undefined
+        ? { usage: { outputTokens: options.outputTokens } }
+        : {}),
     };
     store.recordExecution(event);
   }
@@ -172,6 +176,84 @@ describe("@adaptivemcp/evaluation", () => {
     record(store, "deploy_service", 0, 200);
     const insights = evaluator.evaluateAll();
     expect(insights[0]?.confidence).toBeCloseTo(0.95, 2);
+  });
+
+  describe("threshold verdicts track the current record", () => {
+    // A record's insights are a last-value-per-key map, so a verdict written only while its
+    // condition holds has to be withdrawn, and its baseline must not absorb the drift it
+    // reports — otherwise `latency_regression: +200%` outlives the tool's recovery.
+    it("withdraws a latency regression once the average is back within the threshold", () => {
+      recordTimed(store, "slow", 20, 100);
+      evaluator.evaluateAll();
+      recordTimed(store, "slow", 20, 500, 1);
+      expect(evaluator.evaluateAll().some((i) => i.key === "latency_regression")).toBe(true);
+
+      // Held at the pre-regression level while the verdict stands.
+      const held = store
+        .getTool("slow")
+        ?.insights.find((i) => i.key === "avg_duration_ms_baseline");
+      expect(held?.value).toBe(100);
+
+      // 160 fast calls bring the lifetime mean to (20*100 + 20*500 + 160*100) / 200 = 140ms,
+      // +40% over the baseline — inside the 50% threshold.
+      recordTimed(store, "slow", 160, 100, 2);
+      const insights = evaluator.evaluateAll();
+      expect(insights.some((i) => i.key === "latency_regression")).toBe(false);
+      expect(store.getTool("slow")?.insights.some((i) => i.key === "latency_regression")).toBe(
+        false,
+      );
+      const rebased = store
+        .getTool("slow")
+        ?.insights.find((i) => i.key === "avg_duration_ms_baseline");
+      expect(rebased?.value).toBeCloseTo(140, 5);
+    });
+
+    it("withdraws a cost drift once the average is back within the threshold", () => {
+      recordTimed(store, "pricey", 20, 100);
+      evaluator.evaluateAll();
+      recordTimed(store, "pricey", 20, 100, 1, { amount: 0.02 });
+      expect(evaluator.evaluateAll().some((i) => i.key === "cost_drift")).toBe(true);
+      const held = store
+        .getTool("pricey")
+        ?.insights.find((i) => i.key === "avg_cost_per_invocation");
+      expect(held?.value).toBeCloseTo(0.01, 6);
+
+      recordTimed(store, "pricey", 100, 100, 2);
+      const insights = evaluator.evaluateAll();
+      expect(insights.some((i) => i.key === "cost_drift")).toBe(false);
+      expect(store.getTool("pricey")?.insights.some((i) => i.key === "cost_drift")).toBe(false);
+    });
+
+    it("withdraws a context_cost_high once the average output drops below the threshold", () => {
+      recordTimed(store, "verbose", 20, 100, 0, { outputTokens: 3000 });
+      evaluator.evaluateAll();
+      expect(store.getTool("verbose")?.insights.some((i) => i.key === "context_cost_high")).toBe(
+        true,
+      );
+
+      // (20*3000 + 100*100) / 120 = 583 tokens, under the 2000 default.
+      recordTimed(store, "verbose", 100, 100, 1, { outputTokens: 100 });
+      const insights = evaluator.evaluateAll();
+      expect(insights.some((i) => i.key === "context_cost_high")).toBe(false);
+      expect(store.getTool("verbose")?.insights.some((i) => i.key === "context_cost_high")).toBe(
+        false,
+      );
+      const average = store.getTool("verbose")?.insights.find((i) => i.key === "avg_output_tokens");
+      expect(average?.value).toBe(583);
+    });
+
+    it("withdraws observed_failure_rate once the rate is back under the threshold", () => {
+      record(store, "flaky", 0.5, 40);
+      expect(evaluator.evaluateAll().some((i) => i.key === "observed_failure_rate")).toBe(true);
+
+      // 20 failures in 440 calls = 4.5%, under the 10% default.
+      record(store, "flaky", 0, 400);
+      const insights = evaluator.evaluateAll();
+      expect(insights.some((i) => i.key === "observed_failure_rate")).toBe(false);
+      expect(store.getTool("flaky")?.insights.some((i) => i.key === "observed_failure_rate")).toBe(
+        false,
+      );
+    });
   });
 
   it("persists insights into the store", () => {

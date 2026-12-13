@@ -294,6 +294,24 @@ export class MemoryStore implements Store {
     return updated;
   }
 
+  /**
+   * Remove one learned insight by key; a no-op when the key is absent (the
+   * record is returned unchanged, so a read-only evaluation does not churn
+   * `updatedAt`).
+   */
+  clearInsight(toolName: string, key: string, serverName?: string): ToolRecord {
+    const record = this.ensureTool(toolName, serverName);
+    const insights = record.insights.filter((i) => i.key !== key);
+    if (insights.length === record.insights.length) return record;
+    const updated: ToolRecord = {
+      ...record,
+      insights,
+      updatedAt: new Date().toISOString(),
+    };
+    this.write(updated);
+    return updated;
+  }
+
   /** Store a suggested adaptation. */
   addRecommendation(rec: Recommendation): ToolRecord {
     const record = this.ensureTool(rec.toolName, rec.serverName);
