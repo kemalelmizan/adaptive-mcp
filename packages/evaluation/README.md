@@ -78,6 +78,11 @@ that session asserts. `workflow_duration_ms` and `workflow_cost` are measurement
 are overwritten instead, so the last session evaluated by `evaluateAllWorkflows`
 decides the workflow-level verdicts.
 
+`tool_cooccurrence` is recomputed from the sessions that still exist, and the insight
+is withdrawn for a tool that no longer qualifies. Retention prunes execution nodes,
+so the sessions behind an insight can disappear; without the withdrawal the record
+kept publishing partners from deleted sessions.
+
 ## License
 
 Released under the [MIT License](../../LICENSE). Copyright (c) 2026 Kemal Elmizan.

@@ -257,6 +257,7 @@ export class Evaluator {
 
     const insights: Insight[] = [];
     const observedAt = new Date().toISOString();
+    const emitted = new Set<string>();
     for (const [tool, sessions] of sessionsByTool) {
       if (sessions < minSessions) continue;
       const partners = [...(partnersByTool.get(tool) ?? new Map<string, number>()).entries()]
@@ -279,8 +280,17 @@ export class Evaluator {
         observedAt,
         sampleSize: sessions,
       };
+      emitted.add(tool);
       this.memory.addInsight(insight);
       insights.push(insight);
+    }
+    // The insight describes the sessions that still exist. Retention prunes execution nodes, so a
+    // tool can stop qualifying without anything else changing; leaving the earlier insight in place
+    // kept publishing partners from deleted sessions.
+    for (const record of this.memory.allTools()) {
+      if (!emitted.has(record.toolName)) {
+        this.memory.clearInsight(record.toolName, "tool_cooccurrence", record.serverName);
+      }
     }
     return insights;
   }

@@ -512,6 +512,46 @@ describe("@adaptivemcp/evaluation", () => {
       const insights = evaluator.evaluateAllWorkflows();
       expect(insights.some((i) => i.key === "tool_cooccurrence")).toBe(true);
     });
+
+    it("withdraws tool_cooccurrence for a tool whose sessions retention pruned", () => {
+      const old = new Date(Date.now() - 60_000).toISOString();
+      for (const sessionId of ["old-a", "old-b"]) {
+        for (const toolName of ["lonely", "partner"]) {
+          store.recordExecutionNode(
+            node({
+              id: `${sessionId}-${toolName}`,
+              sessionId,
+              workflowId: "wf",
+              toolName,
+              timestamp: old,
+            }),
+          );
+        }
+      }
+      for (const sessionId of ["new-a", "new-b"]) {
+        for (const toolName of ["search", "summarize"]) {
+          store.recordExecutionNode(
+            node({ id: `${sessionId}-${toolName}`, sessionId, workflowId: "wf", toolName }),
+          );
+        }
+      }
+
+      expect(evaluator.evaluateCooccurrence()).toHaveLength(4);
+
+      // Retention drops the old sessions: the tools that lived only there must stop publishing
+      // their partners, while the still-observed pair keeps its insight.
+      store.pruneExecutionNodes(30_000);
+      expect(evaluator.evaluateCooccurrence()).toHaveLength(2);
+      expect(store.getTool("lonely")?.insights.some((i) => i.key === "tool_cooccurrence")).toBe(
+        false,
+      );
+      expect(store.getTool("partner")?.insights.some((i) => i.key === "tool_cooccurrence")).toBe(
+        false,
+      );
+      expect(store.getTool("search")?.insights.some((i) => i.key === "tool_cooccurrence")).toBe(
+        true,
+      );
+    });
   });
 
   describe("context cost", () => {
