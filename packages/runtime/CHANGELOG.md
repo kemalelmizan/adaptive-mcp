@@ -1,5 +1,20 @@
 # @adaptivemcp/runtime
 
+## 0.4.5
+
+### Patch Changes
+
+- Updated dependencies [52201fa]
+  - @adaptivemcp/spec@0.8.0
+  - @adaptivemcp/memory@0.7.5
+  - @adaptivemcp/evaluation@0.4.9
+  - @adaptivemcp/approval@0.2.10
+  - @adaptivemcp/extension@0.5.19
+  - @adaptivemcp/middleware@0.1.8
+  - @adaptivemcp/orchestration@0.2.10
+  - @adaptivemcp/routing@0.5.6
+  - @adaptivemcp/telemetry@0.1.14
+
 ## 0.4.4
 
 ### Patch Changes

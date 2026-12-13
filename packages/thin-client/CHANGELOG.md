@@ -1,5 +1,16 @@
 # @adaptivemcp/thin-client
 
+## 0.5.8
+
+### Patch Changes
+
+- Updated dependencies [52201fa]
+  - @adaptivemcp/spec@0.8.0
+  - @adaptivemcp/approval@0.2.10
+  - @adaptivemcp/middleware@0.1.8
+  - @adaptivemcp/orchestration@0.2.10
+  - @adaptivemcp/routing@0.5.6
+
 ## 0.5.7
 
 ### Patch Changes

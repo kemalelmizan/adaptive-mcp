@@ -1,5 +1,13 @@
 # @adaptivemcp/routing
 
+## 0.5.6
+
+### Patch Changes
+
+- Updated dependencies [52201fa]
+  - @adaptivemcp/spec@0.8.0
+  - @adaptivemcp/graph-analysis@0.2.15
+
 ## 0.5.5
 
 ### Patch Changes

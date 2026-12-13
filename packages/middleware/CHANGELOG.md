@@ -1,5 +1,12 @@
 # @adaptivemcp/middleware
 
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [52201fa]
+  - @adaptivemcp/spec@0.8.0
+
 ## 0.1.7
 
 ### Patch Changes

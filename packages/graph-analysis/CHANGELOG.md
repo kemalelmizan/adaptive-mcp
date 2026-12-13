@@ -1,5 +1,13 @@
 # @adaptivemcp/graph-analysis
 
+## 0.2.15
+
+### Patch Changes
+
+- Updated dependencies [52201fa]
+  - @adaptivemcp/spec@0.8.0
+  - @adaptivemcp/memory@0.7.5
+
 ## 0.2.14
 
 ### Patch Changes

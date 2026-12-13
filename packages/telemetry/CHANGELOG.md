@@ -1,5 +1,13 @@
 # @adaptivemcp/telemetry
 
+## 0.1.14
+
+### Patch Changes
+
+- Updated dependencies [52201fa]
+  - @adaptivemcp/spec@0.8.0
+  - @adaptivemcp/memory@0.7.5
+
 ## 0.1.13
 
 ### Patch Changes

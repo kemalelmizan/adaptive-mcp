@@ -1,6 +1,6 @@
 {
   "name": "@adaptivemcp/extension",
-  "version": "0.5.18",
+  "version": "0.5.19",
   "description": "Adaptive MCP extension: derives the YAML tools-metadata view from the SQLite store and serves it to MCP clients.",
   "license": "MIT",
   "type": "module",

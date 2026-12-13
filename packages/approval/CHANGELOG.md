@@ -1,5 +1,12 @@
 # @adaptivemcp/approval
 
+## 0.2.10
+
+### Patch Changes
+
+- Updated dependencies [52201fa]
+  - @adaptivemcp/spec@0.8.0
+
 ## 0.2.9
 
 ### Patch Changes
