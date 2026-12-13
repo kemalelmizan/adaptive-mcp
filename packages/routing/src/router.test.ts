@@ -114,6 +114,23 @@ describe("@adaptivemcp/routing", () => {
     expect(budget?.payload).toMatchObject({ status: "approaching_budget" });
   });
 
+  it("warns about a budget below the sample floor, where the money is already gone", () => {
+    // Three $1.00 calls against a $1.00 budget produced no warning at all: the whole budget check
+    // sat behind `minInvocations` (10), which exists so the *model* heuristics have samples. A few
+    // expensive calls are exactly what a budget guard must catch.
+    record(store, "deploy_service", { calls: 3, failRate: 0, durationMs: 10, cost: 1 });
+    router = new Router({ memory: store, budget: { perToolLimit: 1 } });
+    router.routeTool("deploy_service");
+
+    const record_ = store.getTool("deploy_service");
+    expect(record_?.stats.invocations).toBe(3);
+    expect(record_?.stats.totalCost).toBe(3);
+    const budget = record_?.recommendations.find((r) => r.type === "routing");
+    expect(budget?.payload).toMatchObject({ perToolLimit: 1, spent: 3, status: "over_budget" });
+    // The model recommendation stays behind the sample floor: it is advice, not a guard.
+    expect(record_?.recommendations.some((r) => r.type === "model")).toBe(false);
+  });
+
   it("prefers the model with the best observed record over the static heuristic", () => {
     recordModel(store, "search_customer", "local/qwen3-8b", { calls: 12, durationMs: 100 });
     recordModel(store, "search_customer", "cloud/large", { calls: 12, durationMs: 900 });

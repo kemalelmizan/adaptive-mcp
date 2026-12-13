@@ -81,10 +81,19 @@ export class Router {
   routeTool(toolName: string, serverName?: string): void {
     const record = this.memory.getTool(toolName, serverName);
     if (!record) return;
+
+    // Budgets are about money, not sample size. `minInvocations` exists because the model
+    // heuristics need observations; a few very expensive calls are exactly what a budget must
+    // catch, and gating this behind the sample floor meant $3.00 against a $1.00 limit produced
+    // no warning until the tenth call.
+    this.memory.clearRecommendations(toolName, "routing", serverName);
+    for (const rec of this.checkBudget(record)) {
+      this.memory.addRecommendation(rec);
+    }
+
     if (record.stats.invocations < this.minInvocations) return;
 
     this.memory.clearRecommendations(toolName, "model", serverName);
-    this.memory.clearRecommendations(toolName, "routing", serverName);
 
     // Evidence first: a model that has actually served this tool without failing is
     // better evidence than a static cost weight. Only when no model has enough
@@ -121,10 +130,6 @@ export class Router {
         confidence: confidenceFor(record.stats.invocations),
         generatedAt: new Date().toISOString(),
       });
-    }
-
-    for (const rec of this.checkBudget(record)) {
-      this.memory.addRecommendation(rec);
     }
   }
 
