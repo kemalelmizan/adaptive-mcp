@@ -1,5 +1,12 @@
 # @adaptivemcp/examples
 
+## 0.0.62
+
+### Patch Changes
+
+- Updated dependencies [e176324]
+  - @adaptivemcp/evaluation@0.4.11
+
 ## 0.0.61
 
 ### Patch Changes
