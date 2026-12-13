@@ -217,6 +217,35 @@ describe("@adaptivemcp/evaluation", () => {
       expect(stored.some((i) => i.key === "workflow_common_pattern")).toBe(true);
     });
 
+    it("reports the run's duration over its nodes, not only the root", () => {
+      // The root is the orchestrator and carries no duration, so `workflow_duration_ms` reported 0
+      // for a run whose child took 750 ms — the rule fixed in the workflow stats, the workflow
+      // document, the pattern stats and the forecast had not reached this pass.
+      store.recordExecutionNode(
+        node({
+          id: "s1-root",
+          sessionId: "s1",
+          workflowId: "wf1",
+          toolName: "plan",
+          childrenIds: ["s1-child"],
+        }),
+      );
+      store.recordExecutionNode(
+        node({
+          id: "s1-child",
+          sessionId: "s1",
+          workflowId: "wf1",
+          parentId: "s1-root",
+          toolName: "work",
+          durationMs: 750,
+        }),
+      );
+
+      const insights = evaluator.evaluateWorkflow("s1");
+      const duration = insights.find((i) => i.key === "workflow_duration_ms");
+      expect(duration?.value).toBe(750);
+    });
+
     it("evaluates a cyclic workflow graph without overflowing the stack", () => {
       // Same corrupt input as the analyzer's test: evaluateWorkflow computes its own critical
       // path, and that walk crashed the process on a cycle too.

@@ -73,8 +73,11 @@ export class Evaluator {
     if (!root) return [];
     const workflowId = root.workflowId ?? "unknown";
 
-    // Calculate workflow-level stats
-    const totalDuration = root.durationMs ?? 0;
+    // Calculate workflow-level stats. The run's duration is the sum of its nodes — the rule the
+    // workflow stats, the workflow document, the pattern stats and the forecast all use — because
+    // the root is often an orchestrator carrying no duration of its own. Root-only reported 0 ms
+    // for a 750 ms run.
+    const totalDuration = nodes.reduce((sum, node) => sum + (node.durationMs ?? 0), 0);
     const totalCost = nodes.reduce((sum, n) => sum + (n.cost?.amount ?? 0), 0);
     const failureCount = nodes.filter((n) => n.status === "failed").length;
 
