@@ -773,6 +773,39 @@ describe("@adaptivemcp/extension", () => {
       expect(doc.next_cursor).toBeUndefined();
     });
 
+    it("changes the etag when only next_cursor appears", () => {
+      // A second, disconnected root adds no node to page one and no edge, so the page content is
+      // unchanged while `next_cursor` appears. Without it in the etag a conditional read answered
+      // notModified, and the client never learned there was another page.
+      store.recordExecutionNode(
+        node({
+          id: "a",
+          workflowId: "wf1",
+          timestamp: new Date(2026, 0, 1, 0, 0, 0).toISOString(),
+        }),
+      );
+      const controller = new ExtensionController({ memory: store });
+      const first = JSON.parse(
+        controller.executionGraphResourceText("s1", "application/json", { pageSize: 1 }) as string,
+      );
+      expect(first.next_cursor).toBeUndefined();
+
+      store.recordExecutionNode(
+        node({
+          id: "b",
+          workflowId: "wf1",
+          timestamp: new Date(2026, 0, 1, 0, 0, 1).toISOString(),
+        }),
+      );
+      const conditional = controller.executionGraphResourceText("s1", "application/json", {
+        pageSize: 1,
+        ifNoneMatch: first.etag,
+      });
+
+      expect(conditional).not.toEqual({ notModified: true, etag: first.etag });
+      expect(JSON.parse(conditional as string).next_cursor).toBe("a");
+    });
+
     it("refuses a page size that would silently return the wrong page", () => {
       // `0` and `NaN` slice an empty page and report no cursor — an empty graph the client
       // cannot continue from. A negative size is worse: `slice(start, start - 1)` counts from

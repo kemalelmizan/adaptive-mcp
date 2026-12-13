@@ -221,6 +221,10 @@ export class ExtensionController {
       workflow_id: doc.workflow_id,
       nodes: doc.nodes,
       edges: doc.edges,
+      // `next_cursor` is part of the document a client reads: a new disconnected root adds no
+      // node to this page and no edge, so without it the etag stayed the same while a next page
+      // appeared — a conditional read answered "not modified" and the client never followed on.
+      next_cursor: doc.next_cursor,
     });
     return doc;
   }
