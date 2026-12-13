@@ -117,6 +117,106 @@ describe("@adaptivemcp/middleware chain", () => {
   });
 });
 
+describe("middleware init", () => {
+  it("runs init once, before the first hook", async () => {
+    // `init` is part of the documented lifecycle and nothing called it: a middleware
+    // that loads an allowlist in `init` ran with no allowlist. It is awaited lazily
+    // before the first hook instead.
+    const seen: string[] = [];
+    const gate: Middleware = {
+      name: "allowlist",
+      async init() {
+        seen.push("init");
+      },
+      beforeCall: () => {
+        seen.push("before");
+      },
+      afterCall: () => {
+        seen.push("after");
+      },
+    };
+    const chain = makeChain().use(gate);
+
+    await chain.runBefore({ toolName: "read_file", input: {} });
+    await chain.runAfter({ ok: true }, { toolName: "read_file", input: {} });
+    await chain.runBefore({ toolName: "read_file", input: {} });
+
+    expect(seen).toEqual(["init", "before", "after", "before"]);
+  });
+
+  it("initializes a middleware registered after the chain has started", async () => {
+    const inits: string[] = [];
+    const first: Middleware = {
+      name: "first",
+      init: () => void inits.push("first"),
+      beforeCall: () => {},
+    };
+    const second: Middleware = {
+      name: "second",
+      init: () => void inits.push("second"),
+      beforeCall: () => {},
+    };
+    const chain = makeChain().use(first);
+    await chain.runBefore({ toolName: "t", input: {} });
+
+    chain.use(second);
+    await chain.runBefore({ toolName: "t", input: {} });
+
+    expect(inits).toEqual(["first", "second"]);
+  });
+
+  it("initializes once under concurrent first calls, and before either hook runs", async () => {
+    let inits = 0;
+    let ready = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slow: Middleware = {
+      name: "slow-init",
+      async init() {
+        inits += 1;
+        await gate;
+        ready = true;
+      },
+      beforeCall: () => {
+        if (!ready) throw new Error("hook ran before init finished");
+      },
+    };
+    const chain = makeChain().use(slow);
+
+    const calls = [
+      chain.runBefore({ toolName: "a", input: {} }),
+      chain.runBefore({ toolName: "b", input: {} }),
+    ];
+    // Let both calls reach `initAll` before it can resolve.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    release();
+    await Promise.all(calls);
+
+    expect(inits).toBe(1);
+  });
+
+  it("fails the triggering hook when init throws, and never runs hooks unprepared", async () => {
+    let attempts = 0;
+    const chain = makeChain().use({
+      name: "broken-init",
+      init: () => {
+        attempts += 1;
+        throw new Error("no config");
+      },
+      beforeCall: () => {},
+    });
+
+    await expect(chain.runBefore({ toolName: "t", input: {} })).rejects.toThrow("no config");
+    expect(attempts).toBe(1);
+
+    // The failure is remembered, not swallowed into a half-set-up chain.
+    await expect(chain.runBefore({ toolName: "t", input: {} })).rejects.toThrow("no config");
+    expect(attempts).toBe(1);
+  });
+});
+
 describe("the chain's error hook", () => {
   it("runs onError in reverse registration order", async () => {
     // D5: beforeCall in registration order, afterCall/onError in reverse.

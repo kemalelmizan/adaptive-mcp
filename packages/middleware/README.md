@@ -20,6 +20,14 @@ middleware sees the final output first. `contributeView` fragments are
 collected into a `{ [name]: fragment }` map, keyed by each middleware's
 `name`.
 
+`init` runs once, lazily, before the middleware's first async hook
+(`beforeCall` / `afterCall` / `onError`); a middleware registered after the
+chain has started is initialized before its own first hook. An `init` that
+throws fails the hooks with that error instead of letting them run against
+half-set-up state. `contributeView` is synchronous and may be collected before
+an async `init` resolves, so a host that only contributes a view can
+`await chain.initAll()` first.
+
 ```ts
 import type { Middleware } from "@adaptivemcp/middleware";
 

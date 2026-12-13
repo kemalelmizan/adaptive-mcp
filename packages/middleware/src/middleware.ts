@@ -51,7 +51,12 @@ export interface Middleware {
   /** Stable identifier; also the key in the YAML `middleware` map. */
   name: string;
 
-  /** Called once when the middleware is registered with a chain. */
+  /**
+   * Runs once, lazily, before this middleware's first `beforeCall` / `afterCall` /
+   * `onError` (see `MiddlewareChain.initAll`). `contributeView` is synchronous and
+   * may be collected before it resolves; a host that only contributes a view can
+   * `await chain.initAll()` itself.
+   */
   init?(ctx: MiddlewareContext): void | Promise<void>;
 
   /** Runs before the tool executes. Gate, transform input, or inject credentials. */

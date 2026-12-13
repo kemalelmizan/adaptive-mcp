@@ -13,8 +13,9 @@ export interface MiddlewareChainOptions {
  *
  * Ordering (decided, D5): `beforeCall` runs in registration order; `afterCall`
  * and `onError` run in reverse registration order, so the last-registered
- * middleware observes the final output first. `contributeView` is collected in
- * registration order into a `{ [name]: fragment }` map.
+ * middleware observes the final output first. `init` runs once, lazily, before the
+ * first hook. `contributeView` is collected in registration order into a
+ * `{ [name]: fragment }` map.
  *
  * The chain is intentionally transport-agnostic: it does not execute the tool
  * itself. The caller (AdaptiveRuntime or ThinClient) owns execution and calls
@@ -25,6 +26,12 @@ export class MiddlewareChain {
   private store: Store;
   private toolName: string;
   private serverName?: string;
+  /** Middlewares whose `init` has been started (at most once each). */
+  private initialized = new Set<Middleware>();
+  /** Serializes `init` runs so two hooks cannot overlap one middleware's setup. */
+  private initQueue: Promise<void> = Promise.resolve();
+  /** The first `init` failure, re-thrown by every later hook. */
+  private initFailure: { error: unknown } | undefined;
 
   constructor(options: MiddlewareChainOptions) {
     this.store = options.store;
@@ -58,31 +65,61 @@ export class MiddlewareChain {
     };
   }
 
-  /** Run every `init` hook (e.g. when the chain is attached to a runtime). */
-  async initAll(): Promise<void> {
-    for (const mw of this.middlewares) {
-      await mw.init?.(this.ctx());
-    }
+  /**
+   * Run every `init` hook that has not run yet, in registration order.
+   *
+   * `init` is asynchronous and the chain's synchronous entry points (`use`,
+   * `contributeView`) cannot await it, so the chain initializes **lazily before the
+   * first hook** instead of pretending registration is enough — nothing used to call
+   * this at all, so a middleware that loads an allowlist in `init` ran with no
+   * allowlist. Idempotent, serialized, and incremental: a middleware registered
+   * after the first call is initialized before its own first hook.
+   *
+   * A throwing `init` fails the hook that triggered it and is remembered, so later
+   * hooks fail with the same error instead of running against half-set-up state.
+   */
+  initAll(): Promise<void> {
+    if (this.initFailure) return Promise.reject(this.initFailure.error);
+    const run = async (): Promise<void> => {
+      for (const mw of this.middlewares) {
+        if (this.initialized.has(mw)) continue;
+        // Marked before awaiting: a second hook that arrives meanwhile must not run it
+        // again, and the queue is what keeps the *other* middlewares' setup ordered.
+        this.initialized.add(mw);
+        try {
+          await mw.init?.(this.ctx());
+        } catch (error) {
+          this.initFailure = { error };
+          throw error;
+        }
+      }
+    };
+    const next = this.initQueue.then(run, run);
+    this.initQueue = next.catch(() => {});
+    return next;
   }
 
-  /** Run `beforeCall` in registration order. */
+  /** Run `beforeCall` in registration order, after any pending `init`. */
   async runBefore(call: PlannedCall): Promise<void> {
+    await this.initAll();
     const ctx = this.ctx(call);
     for (const mw of this.middlewares) {
       await mw.beforeCall?.(call, ctx);
     }
   }
 
-  /** Run `afterCall` in reverse registration order. */
+  /** Run `afterCall` in reverse registration order, after any pending `init`. */
   async runAfter(result: CallResult, call: PlannedCall): Promise<void> {
+    await this.initAll();
     const ctx = this.ctx(call);
     for (let i = this.middlewares.length - 1; i >= 0; i--) {
       await this.middlewares[i]!.afterCall?.(result, call, ctx);
     }
   }
 
-  /** Run `onError` in reverse registration order. */
+  /** Run `onError` in reverse registration order, after any pending `init`. */
   async runError(err: unknown, call: PlannedCall): Promise<void> {
+    await this.initAll();
     const ctx = this.ctx(call);
     for (let i = this.middlewares.length - 1; i >= 0; i--) {
       await this.middlewares[i]!.onError?.(err, call, ctx);
