@@ -8,6 +8,15 @@ import { createRtkWrapper, RTK_TOOLS, resolveRtkCommand } from "./rtk.js";
 // A tiny fake "binary" implemented as a node `-e` script: it echoes the
 // subcommand and the rendered args as JSON on stdout. This lets us exercise the
 // real spawn path without an external binary.
+// Reads stdin to EOF before answering — the normal CLI convention for a filter.
+const STDIN_SCRIPT = `
+  let data = "";
+  process.stdin.on("data", (c) => (data += c));
+  process.stdin.on("end", () => process.stdout.write(JSON.stringify({ read: data })));
+`;
+// A runaway writer: five megabytes, far past any tool result a model should receive.
+const FLOOD_SCRIPT = 'process.stdout.write("x".repeat(5_000_000));';
+
 const FAKE_BIN = process.execPath;
 const FAKE_SCRIPT = `
   const sub = process.argv[1];
@@ -143,6 +152,41 @@ describe("@adaptivemcp/mcp-binary", () => {
         arguments: { first: "A" },
       });
       expect(JSON.parse(textOf(res))).toEqual({ sub: "trailing", rest: ["A"] });
+    });
+  });
+
+  it("closes stdin, so a binary that reads it sees EOF instead of timing out", async () => {
+    // The wrapper has no input parameter and left the read end open, so a filter-style binary
+    // waited for a write that never came and every call ended in the timeout.
+    const srv = new BinaryMcpServer({
+      name: "fake",
+      command: FAKE_BIN,
+      baseArgs: ["-e", STDIN_SCRIPT],
+      timeoutMs: 3000,
+      tools: [{ name: "run", description: "run", subcommand: "run", inputSchema: {} }],
+    });
+    await withClient(srv, async (client) => {
+      const res = await client.callTool({ name: "run", arguments: {} });
+      expect(JSON.parse(textOf(res))).toEqual({ read: "" });
+    });
+  });
+
+  it("caps what a runaway binary can return", async () => {
+    // Unbounded accumulation put megabytes in memory and then in the MCP result; the marker says
+    // what the cap dropped instead of silently shortening it.
+    const srv = new BinaryMcpServer({
+      name: "fake",
+      command: FAKE_BIN,
+      baseArgs: ["-e", FLOOD_SCRIPT],
+      maxOutputChars: 1000,
+      tools: [{ name: "run", description: "run", subcommand: "run", inputSchema: {} }],
+    });
+    await withClient(srv, async (client) => {
+      const res = await client.callTool({ name: "run", arguments: {} });
+      const text = textOf(res);
+      expect(text.length).toBeLessThan(1_200);
+      expect(text).toContain("output truncated");
+      expect(text).toContain("4999000 of 5000000 characters omitted");
     });
   });
 

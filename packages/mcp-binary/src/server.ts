@@ -29,6 +29,16 @@ export interface BinaryToolSpec {
   argStyle?: "flags" | "positionals";
 }
 
+/**
+ * Cap on what one invocation may return, in characters.
+ *
+ * The binary is a black box: a runaway process, or a compression subcommand pointed at the wrong
+ * file, can stream megabytes. Without a cap they accumulate in memory and are then handed to the
+ * MCP client — the same unbounded-content hazard the resource and renderer layers already bound.
+ * 1 MB is a safety net, not a context policy; a host with a tighter budget lowers it.
+ */
+export const DEFAULT_MAX_OUTPUT_CHARS = 1_000_000;
+
 export interface BinaryMcpServerOptions {
   /** Server identity advertised in `initialize`. */
   name: string;
@@ -41,6 +51,8 @@ export interface BinaryMcpServerOptions {
   tools: BinaryToolSpec[];
   /** Shell out timeout in ms (per invocation). Defaults to 30s. */
   timeoutMs?: number;
+  /** Cap on returned characters per invocation. Defaults to 1 MB. */
+  maxOutputChars?: number;
   /**
    * When set, the binary could not be located/verified (e.g. rtk not installed,
    * or the `rtk` name collides with another package). The server still registers
@@ -58,6 +70,13 @@ export interface BinaryMcpServerOptions {
  * CLI tool whose output benefits from in-loop transformation can be wrapped the
  * same way and then chained through `@adaptivemcp/middleware`.
  */
+/** Trimmed output, with a marker naming what the cap dropped. */
+function clip(text: string, total: number, limit: number): string {
+  const trimmed = text.trim();
+  if (total <= limit) return trimmed;
+  return `${trimmed}\n…[output truncated: ${total - limit} of ${total} characters omitted]`;
+}
+
 export class BinaryMcpServer {
   private server: McpServer;
   private opts: BinaryMcpServerOptions;
@@ -116,7 +135,10 @@ export class BinaryMcpServer {
     return this.opts.tools.map((t) => t.name);
   }
 
-  /** Spawn the binary, write `input` (if any) to stdin, resolve with stdout. */
+  /**
+   * Spawn the binary, close stdin (no input is supported — a reader must see EOF rather than wait
+   * for the timeout), and resolve with bounded stdout.
+   */
   private run(tool: BinaryToolSpec, args: Record<string, unknown>): Promise<string> {
     const cliArgs = [
       ...(this.opts.baseArgs ?? []),
@@ -127,8 +149,25 @@ export class BinaryMcpServer {
       const child: ChildProcessWithoutNullStreams = spawn(this.opts.command, cliArgs, {
         stdio: ["pipe", "pipe", "pipe"],
       });
+      // No input is supported, so the writer end is closed immediately: a binary that reads stdin
+      // to EOF (the normal CLI convention) would otherwise block until the timeout killed it.
+      child.stdin.end();
+
+      const limit = this.opts.maxOutputChars ?? DEFAULT_MAX_OUTPUT_CHARS;
       let stdout = "";
       let stderr = "";
+      let stdoutChars = 0;
+      let stderrChars = 0;
+      const collect = (chunk: Buffer, into: "out" | "err"): void => {
+        const text = chunk.toString();
+        if (into === "out") {
+          stdoutChars += text.length;
+          if (stdout.length < limit) stdout += text.slice(0, limit - stdout.length);
+        } else {
+          stderrChars += text.length;
+          if (stderr.length < limit) stderr += text.slice(0, limit - stderr.length);
+        }
+      };
       const timer = setTimeout(() => {
         child.kill("SIGKILL");
         reject(
@@ -138,18 +177,21 @@ export class BinaryMcpServer {
         );
       }, this.opts.timeoutMs ?? 30000);
 
-      child.stdout.on("data", (d) => (stdout += d.toString()));
-      child.stderr.on("data", (d) => (stderr += d.toString()));
+      child.stdout.on("data", (d: Buffer) => collect(d, "out"));
+      child.stderr.on("data", (d: Buffer) => collect(d, "err"));
       child.on("error", (err) => {
         clearTimeout(timer);
         reject(err);
       });
       child.on("close", (code) => {
         clearTimeout(timer);
-        if (code === 0) resolve(stdout.trim());
+        if (code === 0) resolve(clip(stdout, stdoutChars, limit));
         else
           reject(
-            new Error(`${this.opts.command} exited ${code}: ${stderr.trim() || stdout.trim()}`),
+            new Error(
+              `${this.opts.command} exited ${code}: ` +
+                (clip(stderr, stderrChars, limit) || clip(stdout, stdoutChars, limit)),
+            ),
           );
       });
     });
