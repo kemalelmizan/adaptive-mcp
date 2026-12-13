@@ -24,6 +24,13 @@ export interface BudgetPolicy {
   perToolLimit?: number;
   /** Soft budget per server. */
   perServerLimit?: number;
+  /**
+   * The unit the limits are in, e.g. `"EUR"`. Recorded costs carry their own currency per event,
+   * so without this the published view had to guess ("USD") and could label a EUR budget as USD.
+   * Optional for compatibility: an undeclared policy emits no currency in the recommendation, and
+   * a reader keeps its historical default.
+   */
+  currency?: string;
 }
 
 export interface RoutingOptions {
@@ -261,6 +268,7 @@ export class Router {
         [field]: limit,
         spent: Number(spent.toFixed(4)),
         status: over ? "over_budget" : "approaching_budget",
+        ...(this.budget.currency ? { currency: this.budget.currency } : {}),
       },
       rationale: over
         ? `${subject} has spent ${spent.toFixed(2)} (limit ${limit}). Consider throttling.`

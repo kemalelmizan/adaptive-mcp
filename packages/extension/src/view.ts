@@ -203,7 +203,12 @@ export function toToolMetadataView(
       tags: record.annotation.tags,
       description: record.annotation.description,
       budget: budgetRec
-        ? { limit: (budgetRec.payload as { perToolLimit: number }).perToolLimit, currency: "USD" }
+        ? {
+            limit: (budgetRec.payload as { perToolLimit: number }).perToolLimit,
+            // The routing policy's declared unit; a payload written before the policy carried one
+            // (or by a host that never declared it) keeps the historical "USD".
+            currency: (budgetRec.payload as { currency?: string }).currency ?? "USD",
+          }
         : undefined,
       require_approval: approvalRec
         ? (approvalRec.payload as { decision: string }).decision === "require_confirmation"

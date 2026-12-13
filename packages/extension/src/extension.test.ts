@@ -50,6 +50,38 @@ describe("@adaptivemcp/extension", () => {
     expect(view.stats.failure_rate).toBe(0);
   });
 
+  it("labels a budget with the currency the policy declared", () => {
+    // Recorded costs carry their own currency, and the projection hard-coded "USD": a EUR budget
+    // was published as a dollar one. The routing recommendation now carries the policy's unit;
+    // a legacy payload without one keeps the historical default.
+    const addBudget = (currency?: string): void => {
+      store.ensureTool("deploy_service", "srv");
+      store.addRecommendation({
+        toolName: "deploy_service",
+        serverName: "srv",
+        type: "routing",
+        payload: {
+          perToolLimit: 5,
+          spent: 4,
+          status: "approaching_budget",
+          ...(currency ? { currency } : {}),
+        },
+        rationale: "budget",
+        confidence: 0.9,
+        generatedAt: new Date().toISOString(),
+      });
+    };
+
+    addBudget("EUR");
+    const eur = toToolMetadataView(store.getTool("deploy_service", "srv")!);
+    expect(eur.annotation.budget).toEqual({ limit: 5, currency: "EUR" });
+
+    store.clearRecommendations("deploy_service", "routing");
+    addBudget();
+    const legacy = toToolMetadataView(store.getTool("deploy_service", "srv")!);
+    expect(legacy.annotation.budget).toEqual({ limit: 5, currency: "USD" });
+  });
+
   it("carries an insight's observedAt and sampleSize into the view", () => {
     // The view is the published artifact, and it dropped both: a client could see a duration
     // average but not that it came from seven observations — the same divisor problem

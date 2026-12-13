@@ -114,6 +114,25 @@ describe("@adaptivemcp/routing", () => {
     expect(budget?.payload).toMatchObject({ status: "approaching_budget" });
   });
 
+  it("carries the policy's currency into the budget recommendation", () => {
+    // Recorded costs carry a currency per event, and the view had to assume USD. A policy that
+    // declares the unit labels its warning with it; an undeclared one stays silent so a reader
+    // keeps its historical default.
+    record(store, "deploy_service", { calls: 12, failRate: 0, durationMs: 10, cost: 0.09 });
+    router = new Router({ memory: store, budget: { perToolLimit: 1, currency: "EUR" } });
+    router.routeTool("deploy_service");
+    const eur = store.getTool("deploy_service")?.recommendations.find((r) => r.type === "routing");
+    expect(eur?.payload).toMatchObject({ perToolLimit: 1, currency: "EUR" });
+
+    store.clearRecommendations("deploy_service", "routing");
+    router = new Router({ memory: store, budget: { perToolLimit: 1 } });
+    router.routeTool("deploy_service");
+    const undeclared = store
+      .getTool("deploy_service")
+      ?.recommendations.find((r) => r.type === "routing");
+    expect(undeclared?.payload).not.toHaveProperty("currency");
+  });
+
   it("warns about a budget below the sample floor, where the money is already gone", () => {
     // Three $1.00 calls against a $1.00 budget produced no warning at all: the whole budget check
     // sat behind `minInvocations` (10), which exists so the *model* heuristics have samples. A few
