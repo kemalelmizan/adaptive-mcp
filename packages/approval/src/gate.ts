@@ -13,7 +13,12 @@ export interface ApprovalPolicy {
    * confirmation. Defaults to 0.2.
    */
   flakyFailureRate?: number;
-  /** Tools explicitly denied (by name or glob pattern, e.g. "flaky-server/*"). */
+  /**
+   * Tools explicitly denied (by name or glob pattern, e.g. "flaky-server/*"). A
+   * server-qualified pattern also matches the server of the record the gate read,
+   * so the documented `gate("tool")` form is covered even when the caller does not
+   * repeat the server name.
+   */
   denyTools?: string[];
 }
 
@@ -59,33 +64,37 @@ export class ApprovalGate {
    */
   gate(toolName: string, serverName?: string): ApprovalDecision {
     const record = this.memory.getTool(toolName, serverName);
+    // The record knows its server even when the caller does not: a qualified deny pattern must
+    // cover the record the gate actually read. With only the caller's argument, the documented
+    // `gate("deploy_service")` form let `flaky-server/*` allow the very tool it names.
+    const resolvedServer = serverName ?? record?.serverName;
 
     // Check the deny list against both names a pattern may describe: the bare tool name
     // (`deploy_service`, `*.delete_*`) and the server-qualified one (`flaky-server/*`, the
-    // example this policy's docstring advertises). Only the bare name used to be tested, so a
-    // qualified pattern matched nothing at all.
-    const names = serverName === undefined ? [toolName] : [toolName, `${serverName}/${toolName}`];
+    // example this policy's docstring advertises).
+    const names =
+      resolvedServer === undefined ? [toolName] : [toolName, `${resolvedServer}/${toolName}`];
     if (
       this.policy.denyTools.some((pattern) => names.some((name) => this.matchGlob(pattern, name)))
     ) {
-      this.recordBoundary(toolName, "deny", serverName);
+      this.recordBoundary(toolName, "deny", resolvedServer);
       return "deny";
     }
 
     const risk = record?.annotation.risk;
     if (risk && this.policy.confirmRiskLevels.includes(risk)) {
-      this.recordBoundary(toolName, "require_confirmation", serverName);
+      this.recordBoundary(toolName, "require_confirmation", resolvedServer);
       return "require_confirmation";
     }
 
     if (record && record.stats.invocations >= this.minInvocations) {
       if (record.stats.failureRate >= this.policy.flakyFailureRate) {
-        this.recordBoundary(toolName, "require_confirmation", serverName);
+        this.recordBoundary(toolName, "require_confirmation", resolvedServer);
         return "require_confirmation";
       }
     }
 
-    this.recordBoundary(toolName, "allow", serverName);
+    this.recordBoundary(toolName, "allow", resolvedServer);
     return "allow";
   }
 

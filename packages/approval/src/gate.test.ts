@@ -89,6 +89,19 @@ describe("@adaptivemcp/approval", () => {
     expect(other.gate("search", "other-server")).toBe("allow");
   });
 
+  it("applies a server-qualified deny pattern to the record's server when the caller omits it", () => {
+    // `gate("search")` is the README's own form. It resolved the `search@srv` record but tested
+    // only the bare name, so `srv/*` allowed the very tool it names — a deny policy failing open.
+    record(store, "search", 0, 40); // on "srv"
+    const gate = new ApprovalGate({ memory: store, policy: { denyTools: ["srv/*"] } });
+
+    expect(gate.gate("search")).toBe("deny");
+    const rec = store.getTool("search", "srv")?.recommendations.find((r) => r.type === "approval");
+    expect(rec?.payload).toEqual({ decision: "deny" });
+    // The decision lands on the record that was read, not a second server-less one.
+    expect(store.allTools()).toHaveLength(1);
+  });
+
   it("writes an approval recommendation with the decision payload", () => {
     store.ensureTool("deploy_service", "srv");
     store.setAnnotation({ toolName: "deploy_service", risk: "high" });
