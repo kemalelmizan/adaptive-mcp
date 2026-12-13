@@ -200,11 +200,15 @@ export class ThinClient {
       output?: unknown;
       attempts?: number;
     }> => {
+      // The node this call owns, so a thrown error fails *it* rather than whatever is on top of a
+      // host's turn root.
+      let graphNodeId: string | undefined;
       try {
         await this.chain.runBefore(call);
 
         if (this.graphTracking) {
           await this.graphTracking.beforeCall(call);
+          graphNodeId = this.graphTracking.getParentId();
         }
 
         const policy = this.retryPolicyFor(toolName, serverName);
@@ -236,6 +240,15 @@ export class ThinClient {
         // it: a transport that throws, or a `beforeCall` that cannot refresh a token, skipped
         // every host hook. The hooks observe the error; it still propagates.
         await this.chain.runError(error, call);
+        // The graph had the same gap, from the other side: the node was created by `beforeCall`
+        // and only a non-throwing result failed it, so a thrown call left a node `started`
+        // forever — the session read as still in progress and the workflow rule never counted it
+        // as finished either way.
+        if (this.graphTracking && graphNodeId) {
+          await this.graphTracking.failNode(graphNodeId, {
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
         throw error;
       }
     };

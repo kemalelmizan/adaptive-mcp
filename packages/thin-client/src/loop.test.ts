@@ -4,6 +4,7 @@ import { ApprovalGate } from "@adaptivemcp/approval";
 import { Orchestrator } from "@adaptivemcp/orchestration";
 import { SamplingAdvisor } from "@adaptivemcp/routing";
 import { ThinClient } from "./loop.js";
+import { GraphTrackingMiddleware } from "./graph-middleware.js";
 import { envelopeClassifier } from "./envelope-classifier.js";
 import type { Middleware, PlannedCall } from "@adaptivemcp/middleware";
 import type { Recommendation, ToolExecutionEvent } from "@adaptivemcp/spec";
@@ -188,6 +189,36 @@ describe("@adaptivemcp/thin-client", () => {
       ),
     ).rejects.toThrow("transport exploded");
     expect(hooks).toEqual(["onError:transport exploded"]);
+  });
+
+  it("fails the graph node when the handler throws", async () => {
+    // The node is created by `beforeCall`, and only a non-throwing result failed it, so a thrown
+    // transport left the node `started` forever: the session read as still in progress and the
+    // workflow rule could never count it either way.
+    store.ensureTool("search_customer", "srv");
+    const graph = new GraphTrackingMiddleware(store, { sessionId: "graph-throw" });
+    client = new ThinClient({
+      memory: store,
+      gate,
+      graphTracking: graph,
+      defaultRetry: { maxAttempts: 1, baseDelayMs: 0, enabled: false },
+    });
+
+    await expect(
+      client.run(
+        "search_customer",
+        async () => {
+          throw new Error("transport exploded");
+        },
+        {},
+        () => {},
+      ),
+    ).rejects.toThrow("transport exploded");
+
+    const nodes = store.getNodesBySession("graph-throw");
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]?.status).toBe("failed");
+    expect(nodes[0]?.error?.message).toBe("transport exploded");
   });
 
   it("runs onError when a beforeCall hook throws, without executing the tool", async () => {
