@@ -47,7 +47,29 @@ describe("@adaptivemcp/graph-analysis IncrementalGraphAnalyzer", () => {
     analyzer.invalidate("s1");
     analyzer.getCriticalPath("s1");
 
-    expect(spy).toHaveBeenCalledTimes(2);
+    // Invalidate itself resolves the session's workflow (one query), then the next read must
+    // re-query rather than serve the dropped cache.
+    expect(spy).toHaveBeenCalledTimes(3);
+  });
+
+  it("drops the workflow cache when a session that belongs to it is written", () => {
+    // Nodes added to a session also change its workflow, and the workflow cache is a pre-write
+    // snapshot keyed by the workflow id. Invalidating only the session id left `getWorkflowStats`
+    // reporting the old total for the rest of the TTL — exactly the "invalidate after the write"
+    // the class documents.
+    // The fixture nodes carry no workflow id, so seed a workflow explicitly.
+    store.recordExecutionNode(
+      node({ id: "w1", sessionId: "run-a", workflowId: "wf1", durationMs: 10 }),
+    );
+    const analyzer = new IncrementalGraphAnalyzer(store, { maxCacheAgeMs: 60_000 });
+    expect(analyzer.getWorkflowStats("wf1").totalExecutions).toBe(1);
+
+    store.recordExecutionNode(
+      node({ id: "w2", sessionId: "run-b", workflowId: "wf1", durationMs: 10 }),
+    );
+    analyzer.invalidate("run-b");
+
+    expect(analyzer.getWorkflowStats("wf1").totalExecutions).toBe(2);
   });
 
   it("re-queries after maxCacheAgeMs elapses", () => {

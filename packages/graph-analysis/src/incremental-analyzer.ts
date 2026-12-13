@@ -48,10 +48,22 @@ export class IncrementalGraphAnalyzer extends GraphAnalyzer {
     );
   }
 
-  /** Drop the cached entry for `id`, forcing the next read to re-query the store. */
+  /**
+   * Drop the cached entry for `id`, forcing the next read to re-query the store.
+   *
+   * A write is rarely one id wide: nodes added to a **session** also change the **workflow** it
+   * belongs to, and the workflow cache holds a pre-write snapshot. Invalidating only the exact key
+   * left the workflow stats stale for the rest of the TTL, so a caller following the docstring
+   * (invalidate the session it wrote) still read yesterday's totals. The session's workflow is
+   * looked up in the store — one query on a write path, not on a read — and its entry dropped too.
+   */
   invalidate(id: string): void {
     this.sessionCache.delete(id);
     this.workflowCache.delete(id);
+    const workflowId = super
+      .fetchSessionNodes(id)
+      .find((node) => node.workflowId !== undefined)?.workflowId;
+    if (workflowId !== undefined) this.workflowCache.delete(workflowId);
   }
 
   /** Drop every cached entry. */
